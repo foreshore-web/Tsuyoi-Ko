@@ -1,0 +1,92 @@
+---
+import App from '../../layouts/App.astro';
+import { db } from '../../lib/db';
+import { hashPassword } from '../../lib/auth';
+
+const me = Astro.locals.user!;
+let error = '';
+type U = { id: number; email: string; name: string; role: 'admin' | 'staff'; can_see_payments: number; active: number };
+const adminCount = () => (db.prepare("SELECT COUNT(*) n FROM users WHERE role = 'admin' AND active = 1").get() as { n: number }).n;
+
+if (Astro.request.method === 'POST') {
+  const fd = await Astro.request.formData();
+  const s = (k: string) => String(fd.get(k) ?? '').trim();
+  const role = s('role') === 'admin' ? 'admin' : 'staff';
+  const pay = role === 'admin' || fd.get('can_see_payments') === 'on' ? 1 : 0;
+  const pw = s('password');
+  if (fd.get('action') === 'add') {
+    if (!s('name') || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s('email'))) error = 'Add a name and a valid email.';
+    else if (pw.length < 10) error = 'Passwords need at least 10 characters.';
+    else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(s('email').toLowerCase())) error = 'Someone already uses that email.';
+    else {
+      db.prepare('INSERT INTO users (email, name, password_hash, role, can_see_payments) VALUES (?, ?, ?, ?, ?)').run(s('email').toLowerCase(), s('name'), hashPassword(pw), role, pay);
+      return Astro.redirect('/admin/staff?done=added');
+    }
+  }
+  if (fd.get('action') === 'update') {
+    const id = Number(fd.get('id'));
+    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as U | undefined;
+    const active = fd.get('active') === 'on' ? 1 : 0;
+    if (!target) error = 'User not found.';
+    else if (target.role === 'admin' && target.active && (role !== 'admin' || !active) && adminCount() <= 1) error = 'Keep at least one active admin.';
+    else if (id === me.id && !active) error = 'You can’t deactivate your own account.';
+    else if (pw && pw.length < 10) error = 'Passwords need at least 10 characters.';
+    else {
+      db.prepare('UPDATE users SET name = ?, role = ?, can_see_payments = ?, active = ? WHERE id = ?').run(s('name') || target.name, role, pay, active, id);
+      if (pw) { db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(pw), id); db.prepare('DELETE FROM auth_sessions WHERE user_id = ? AND user_id != ?').run(id, me.id); }
+      if (!active) db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(id);
+      return Astro.redirect('/admin/staff?done=saved');
+    }
+  }
+}
+
+const users = db.prepare('SELECT id, email, name, role, can_see_payments, active FROM users ORDER BY active DESC, role, name').all() as U[];
+const done = Astro.url.searchParams.get('done');
+---
+<App title="Staff logins" area="admin">
+  <div class="page__head">
+    <h1 class="page__title">Staff logins</h1>
+    <p class="page__lede">Staff log in from the “Staff login” link in the site footer. <strong>Staff</strong> see the class schedule, students and notes. Tick <strong>Can see payments</strong> to also show who’s paid up. <strong>Admins</strong> can see and edit everything.</p>
+  </div>
+  {done === 'added' && <p class="flash" role="status">Login created. Share the password with them privately.</p>}
+  {done === 'saved' && <p class="flash" role="status">Saved.</p>}
+  {error && <p class="flash flash--err" role="alert">{error}</p>}
+
+  {users.map((u) => (
+    <form method="post" class="panel stack">
+      <input type="hidden" name="action" value="update" />
+      <input type="hidden" name="id" value={u.id} />
+      <div class="row">
+        <strong>{u.name}</strong><span class="muted small">{u.email}</span>
+        {u.id === me.id && <span class="chip chip--plain">You</span>}
+        {!u.active && <span class="chip chip--none">Inactive</span>}
+      </div>
+      <div class="grid3">
+        <div class="f"><label for={`u${u.id}-n`}>Name</label><input id={`u${u.id}-n`} name="name" value={u.name} /></div>
+        <div class="f"><label for={`u${u.id}-r`}>Access</label>
+          <select id={`u${u.id}-r`} name="role"><option value="staff" selected={u.role === 'staff'}>Staff</option><option value="admin" selected={u.role === 'admin'}>Admin</option></select></div>
+        <div class="f"><label for={`u${u.id}-p`}>New password <span class="muted">(leave blank to keep)</span></label><input id={`u${u.id}-p`} name="password" type="password" autocomplete="new-password" minlength="10" /></div>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="can_see_payments" checked={u.role === 'admin' || u.can_see_payments === 1} disabled={u.role === 'admin'} /> Can see payments</label>
+        <label class="check"><input type="checkbox" name="active" checked={u.active === 1} /> Active</label>
+        <button class="btn btn--sm" type="submit" style="margin-left: auto">Save</button>
+      </div>
+    </form>
+  ))}
+
+  <h2 class="sec">Add a login</h2>
+  <form method="post" class="panel stack">
+    <input type="hidden" name="action" value="add" />
+    <div class="grid2">
+      <div class="f"><label for="a-n">Name</label><input id="a-n" name="name" required autocomplete="off" /></div>
+      <div class="f"><label for="a-e">Email</label><input id="a-e" name="email" type="email" required autocomplete="off" /></div>
+      <div class="f"><label for="a-r">Access</label><select id="a-r" name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select></div>
+      <div class="f"><label for="a-p">Password</label><input id="a-p" name="password" type="password" required minlength="10" autocomplete="new-password" aria-describedby="a-p-h" /><p class="f__hint" id="a-p-h">At least 10 characters.</p></div>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" name="can_see_payments" /> Can see payments</label>
+      <button class="btn btn--primary" type="submit" style="margin-left: auto">Create login</button>
+    </div>
+  </form>
+</App>

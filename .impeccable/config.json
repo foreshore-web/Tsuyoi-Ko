@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "src/pages/index.astro"
+        ],
+        "createdAt": "2026-12-23T00:55:22.088Z",
+        "reason": "Img.astro renders src/srcset from the image library at request time; the static scan sees the component tag, not the output"
+      }
+    ]
+  }
+}

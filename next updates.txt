@@ -1,0 +1,24 @@
+- Add semi admin user who can make some edits. Admin is the developer call it super admin, semi admin appear as admin on site. Semi admin can edit classes, time, schedule, prices, add/remove/edit staff and few other things, but can't change the website.
+    - Can see overview, and only edit website cards as below. Other staff can see overview as well but only what they have access to.
+    - class schedule with payments
+    - Familes
+    - staff logins
+    - Email logs
+    - confirmation Email
+    - Weekly schedule
+        - Form is too long that makes it complicated, either make it smaller cards that are collapsable so it's easy for user to edit or table form maybe?
+    - Pricing
+        - Same design edit as Weekly schedule for pricing page as well
+    - Belt path
+        - Same design edit
+    - Coaches & oath
+        - Same design edit
+    - Trial form & thank you
+        - Same design edit
+- Class schedule tab should still show the menu if user have access to it
+- Footer
+    - keep the copyright text and staff login link where it is but move the design by credit text to far right and add the link to the name 'Ankit Luthra' which should be editable in super admin login
+- Assign kids to the coaches, and by default they should only see the kids assign to that user but they can see all kids as well, and their notes. Payment depends on access.
+- Admin can decide which section staff can see in staff login other than schedule
+- When adding family manually, and add kid(s) age, auto select the class based on age and only show the class schedule they're eligle for
+- Add archive student/family button

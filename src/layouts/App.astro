@@ -1,0 +1,71 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '../styles/app.css';
+import { SECTIONS } from '../lib/admin';
+
+interface Props { title: string; area: 'admin' | 'schedule'; current?: string }
+const { title, area, current = Astro.url.pathname } = Astro.props;
+const user = Astro.locals.user!;
+const isAdmin = user.role === 'admin';
+
+const adminNav: { group: string; links: [string, string][] }[] = [
+  { group: 'Studio', links: [['/admin', 'Overview'], ['/schedule', 'Class schedule'], ['/admin/families', 'Families & students'], ['/admin/staff', 'Staff logins'], ['/admin/emails', 'Email log']] },
+  { group: 'Website', links: SECTIONS.filter((s) => s.key !== 'email').map((s) => [`/admin/content/${s.key}`, s.label] as [string, string]).concat([['/admin/images', 'Image library']]) },
+  { group: 'Messages', links: [['/admin/content/email', 'Confirmation email']] },
+];
+const isCurrent = (href: string) => (href === '/admin' ? current === '/admin' : current === href || current.startsWith(`${href}/`));
+---
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} · Tsuyoi Ko {area === 'admin' ? 'Admin' : 'Staff'}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class:list={['shell', { 'shell--side': area === 'admin' }]}>
+      <header class="top">
+        <a class="top__mark" href={area === 'admin' ? '/admin' : '/schedule'}><span class="top__box" aria-hidden="true"></span>Tsuyoi Ko</a>
+        <span class="top__area">{area === 'admin' ? 'Admin' : 'Staff'}</span>
+        <span class="top__spacer"></span>
+        {area === 'schedule' && isAdmin && <a class="btn btn--ghost btn--sm" href="/admin">Admin</a>}
+        <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">View site</a>
+        <span class="top__user">{user.name}</span>
+        <form method="post" action="/logout"><button class="btn btn--sm" type="submit">Log out</button></form>
+      </header>
+      {area === 'admin' && (
+        <aside class="side">
+          <button class="side__toggle" type="button" aria-expanded="false" aria-controls="admin-nav" data-side-toggle>
+            <span>Sections: {adminNav.flatMap((g) => g.links).find(([h]) => isCurrent(h))?.[1] ?? 'Menu'}</span>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>
+          </button>
+          <nav aria-label="Admin" id="admin-nav" data-collapsed>
+            {adminNav.map((g) => (
+              <>
+                <p class="side__group">{g.group}</p>
+                <ul>{g.links.map(([href, label]) => <li><a href={href} aria-current={isCurrent(href) ? 'page' : undefined}>{label}</a></li>)}</ul>
+              </>
+            ))}
+          </nav>
+        </aside>
+      )}
+      <main class="page" id="main">
+        <slot />
+      </main>
+    </div>
+    <script>
+      const t = document.querySelector<HTMLButtonElement>('[data-side-toggle]');
+      const nav = document.getElementById('admin-nav');
+      t?.addEventListener('click', () => {
+        const open = t.getAttribute('aria-expanded') !== 'true';
+        t.setAttribute('aria-expanded', String(open));
+        nav?.toggleAttribute('data-collapsed', !open);
+      });
+    </script>
+  </body>
+</html>

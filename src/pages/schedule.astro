@@ -1,0 +1,193 @@
+---
+import App from '../layouts/App.astro';
+import { db, getContent } from '../lib/db';
+import { canSeePayments } from '../lib/auth';
+import { roster, studioNow, addDays, weekdayOf, fmtDate, fmtTime, toMin, payStatus, money, PAY_LABEL, type RosterRow } from '../lib/studio';
+
+const user = Astro.locals.user!;
+const showPay = canSeePayments(user);
+const now = studioNow();
+const qd = Astro.url.searchParams.get('date') ?? '';
+const date = /^\d{4}-\d{2}-\d{2}$/.test(qd) && !Number.isNaN(Date.parse(qd)) ? qd : now.date;
+
+let flash = '';
+if (Astro.request.method === 'POST') {
+  const fd = await Astro.request.formData();
+  const action = String(fd.get('action'));
+  const back = (msg: string, anchor = '') => Astro.redirect(`/schedule?date=${date}&done=${msg}${anchor ? `#${anchor}` : ''}`);
+  if (action === 'note') {
+    const sid = Number(fd.get('student_id'));
+    db.prepare('UPDATE students SET notes = ? WHERE id = ?').run(String(fd.get('notes') ?? '').slice(0, 2000), sid);
+    return back('note', `s-${fd.get('anchor')}`);
+  }
+  if (action === 'pay' && showPay) {
+    const fid = Number(fd.get('family_id'));
+    const cents = Math.round(Number(fd.get('amount')) * 100);
+    if (fid && cents > 0) {
+      db.prepare('INSERT INTO payments (family_id, amount_cents, period, paid_on, method, note, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(fid, cents, now.date.slice(0, 7), now.date, String(fd.get('method') ?? 'cash'), 'Recorded from class schedule', user.id);
+      return back('pay', `s-${fd.get('anchor')}`);
+    }
+    flash = 'Enter an amount above zero.';
+  }
+}
+const done = Astro.url.searchParams.get('done');
+
+const c = getContent();
+const programs = Object.fromEntries(c.programs.items.map((p) => [p.id, p]));
+const sessionsOn = (d: string) => c.schedule.sessions.filter((s) => s.day === weekdayOf(d) && programs[s.program]).sort((a, b) => a.start.localeCompare(b.start));
+
+// Week strip, Monday first.
+const monday = addDays(date, -((weekdayOf(date) + 6) % 7));
+const week = Array.from({ length: 7 }, (_, i) => {
+  const d = addDays(monday, i);
+  const n = sessionsOn(d).reduce((sum, s) => sum + roster(s.id, d).length, 0);
+  return { d, n, dow: fmtDate(d, { weekday: 'short' }), day: Number(d.slice(8)) };
+});
+
+const classes = sessionsOn(date).map((s) => {
+  const rows = roster(s.id, date);
+  const live = date === now.date && toMin(s.start) <= now.minutes && now.minutes < toMin(s.end);
+  return { s, p: programs[s.program], rows, trials: rows.filter((r) => r.kind === 'trial').length, live };
+});
+
+const payCache = new Map<number, ReturnType<typeof payStatus>>();
+const pay = (fid: number) => { if (!payCache.has(fid)) payCache.set(fid, payStatus(fid, c)); return payCache.get(fid)!; };
+const siblings = (r: RosterRow) => (db.prepare('SELECT first_name, age, program_id FROM students WHERE family_id = ? AND id != ?').all(r.family_id, r.student_id) as { first_name: string; age: number; program_id: string }[]);
+const tel = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
+const isToday = date === now.date;
+const total = classes.reduce((n, k) => n + k.rows.length, 0);
+---
+<App title="Class schedule" area="schedule">
+  <div class="page__head">
+    <h1 class="page__title">Classes</h1>
+    <p class="page__lede">Who’s coming, by class. Tap a student for parent contact, notes{showPay ? ' and payment status' : ''}.</p>
+  </div>
+
+  {done === 'note' && <p class="flash" role="status">Note saved.</p>}
+  {done === 'pay' && <p class="flash" role="status">Payment recorded.</p>}
+  {flash && <p class="flash flash--err" role="alert">{flash}</p>}
+
+  <nav class="dnav" aria-label="Choose a day">
+    <p class="dnav__date">{fmtDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}{isToday && <span class="muted"> · today</span>}</p>
+    <a class="btn btn--sm" href={`/schedule?date=${addDays(date, -7)}`} aria-label="Previous week">← Week</a>
+    {!isToday && <a class="btn btn--sm" href="/schedule">Today</a>}
+    <a class="btn btn--sm" href={`/schedule?date=${addDays(date, 7)}`} aria-label="Next week">Week →</a>
+    <form method="get">
+      <label class="sr-only" for="pick">Go to date</label>
+      <input id="pick" type="date" name="date" value={date} />
+      <button class="btn btn--sm" type="submit">Go</button>
+    </form>
+  </nav>
+
+  <ul class="days" aria-label="This week">
+    {week.map((w) => (
+      <li>
+        <a href={`/schedule?date=${w.d}`} aria-current={w.d === date ? 'date' : undefined} class:list={{ days__today: w.d === now.date }}
+           aria-label={`${fmtDate(w.d)}: ${w.n} ${w.n === 1 ? 'student' : 'students'}`}>
+          <span class="days__dow">{w.dow}</span>
+          <span class="days__d">{w.day}</span>
+          <span class:list={['days__n', { 'days__n--zero': !w.n }]}>{w.n || '–'}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+
+  {classes.length === 0 ? (
+    <div class="panel"><p><strong>No classes this day.</strong></p><p class="muted">Pick another day above, or change the timetable in Admin → Weekly schedule.</p></div>
+  ) : (
+    <>
+      <p class="muted small" style="margin-bottom: var(--s2)">{classes.length} {classes.length === 1 ? 'class' : 'classes'} · {total} {total === 1 ? 'student' : 'students'} expected</p>
+      {classes.map((k) => (
+        <section class:list={['cls', { 'is-now': k.live }]} aria-labelledby={`c-${k.s.id}`} id={`c-${k.s.id}`}>
+          <div class="cls__head">
+            <p class="cls__time">{fmtTime(k.s.start)}–{fmtTime(k.s.end)}</p>
+            <h2 class="cls__name" id={`c-${k.s.id}-t`}>{k.p.name}</h2>
+            <p class="cls__count"><span class="cls__n">{k.rows.length}</span><span class="cls__nl">coming</span></p>
+            <p class="cls__meta">
+              <span class="chip chip--plain">{k.p.ages}</span>
+              {k.trials > 0 && <span class="chip chip--trial">{k.trials} trial{k.trials > 1 ? 's' : ''}</span>}
+              {k.live && <span class="chip chip--overdue">On now</span>}
+            </p>
+          </div>
+          {k.rows.length === 0 ? <p class="cls__empty">Nobody booked yet.</p> : (
+            <div>
+              {k.rows.map((r) => {
+                const ps = showPay ? pay(r.family_id) : null;
+                const sib = siblings(r);
+                const anchor = `${k.s.id}-${r.student_id}`;
+                return (
+                  <details class="kid-row" id={`s-${anchor}`} open={done && Astro.url.hash === `#s-${anchor}` ? true : undefined}>
+                    <summary>
+                      <span class="kid-row__name">{r.first_name}</span>
+                      <span class="kid-row__sub">Age {r.age} · {r.belt} belt · {r.parent_name}</span>
+                      <span class="kid-row__chips">
+                        {(r.student_notes || r.family_notes) && <span class="kid-row__note-flag" title="Has notes"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 4h14v12l-4 4H5z M15 20v-4h4" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="sr-only">Has notes</span></span>}
+                        {r.kind === 'trial' && <span class="chip chip--trial">Trial</span>}
+                        {ps && r.kind !== 'trial' && <span class={`chip chip--${ps.state}`}>{PAY_LABEL[ps.state]}</span>}
+                      </span>
+                    </summary>
+                    <div class="kid-row__body">
+                      <div class="stack">
+                        {r.student_notes && <p class="note-box"><strong>Notes:</strong> {r.student_notes}</p>}
+                        {r.family_notes && <p class="note-box"><strong>Family:</strong> {r.family_notes}</p>}
+                        <dl class="dl">
+                          <dt>Parent</dt><dd>{r.parent_name}</dd>
+                          {r.phone && <><dt>Phone</dt><dd><a href={tel(r.phone)}>{r.phone}</a></dd></>}
+                          <dt>Email</dt><dd><a href={`mailto:${r.email}`}>{r.email}</a></dd>
+                          <dt>Status</dt><dd>{r.kind === 'trial' ? 'Free trial, this class' : r.status === 'active' ? 'Enrolled' : r.status}</dd>
+                          {sib.length > 0 && <><dt>Siblings</dt><dd>{sib.map((x) => `${x.first_name} (${x.age}, ${programs[x.program_id]?.name ?? x.program_id})`).join(', ')}</dd></>}
+                        </dl>
+                        <form method="post" class="stack">
+                          <input type="hidden" name="action" value="note" />
+                          <input type="hidden" name="student_id" value={r.student_id} />
+                          <input type="hidden" name="anchor" value={anchor} />
+                          <div class="f">
+                            <label for={`n-${anchor}`}>Notes about {r.first_name}</label>
+                            <textarea id={`n-${anchor}`} name="notes" rows="2">{r.student_notes}</textarea>
+                          </div>
+                          <button class="btn btn--sm" type="submit">Save note</button>
+                        </form>
+                      </div>
+                      {ps && (
+                        <div class="stack">
+                          <dl class="dl">
+                            <dt>Payment</dt><dd><span class={`chip chip--${ps.state}`}>{PAY_LABEL[ps.state]}</span></dd>
+                            {ps.due > 0 && <><dt>This month</dt><dd class="num">{money(ps.paid)} of {money(ps.due)}</dd></>}
+                            {ps.last && <><dt>Last paid</dt><dd>{fmtDate(ps.last.paid_on, { month: 'short', day: 'numeric', year: 'numeric' })}</dd></>}
+                          </dl>
+                          {ps.due > ps.paid && (
+                            <form method="post" class="payform">
+                              <input type="hidden" name="action" value="pay" />
+                              <input type="hidden" name="family_id" value={r.family_id} />
+                              <input type="hidden" name="anchor" value={anchor} />
+                              <div class="f">
+                                <label for={`a-${anchor}`}>Amount ($)</label>
+                                <input id={`a-${anchor}`} name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" value={((ps.due - ps.paid) / 100).toFixed(2)} />
+                              </div>
+                              <div class="f">
+                                <label for={`m-${anchor}`}>Method</label>
+                                <select id={`m-${anchor}`} name="method"><option>e-transfer</option><option>cash</option><option>card</option><option>cheque</option></select>
+                              </div>
+                              <button class="btn btn--sm" type="submit">Record payment</button>
+                            </form>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ))}
+    </>
+  )}
+  <script>
+    // Re-open the row that was just saved.
+    const id = location.hash.slice(1);
+    const row = id ? document.getElementById(id) : null;
+    if (row instanceof HTMLDetailsElement) { row.open = true; row.querySelector('summary')?.focus(); }
+  </script>
+</App>

@@ -1,0 +1,353 @@
+---
+import Base from '../layouts/Base.astro';
+import Img from '../components/Img.astro';
+import { getContent } from '../lib/db';
+import { fmtTime, fill, DAY_NAMES, studioNow } from '../lib/studio';
+
+const c = getContent();
+const programById = Object.fromEntries(c.programs.items.map((p) => [p.id, p]));
+const sessionsFor = (id: string) => c.schedule.sessions.filter((s) => s.program === id)
+  .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const days = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
+  day: d, label: DAY_NAMES[d],
+  sessions: c.schedule.sessions.filter((s) => s.day === d && programById[s.program]).sort((a, b) => a.start.localeCompare(b.start)),
+}));
+const year = studioNow().date.slice(0, 4);
+const town = c.studio.town;
+
+const clientData = {
+  sessions: c.schedule.sessions.filter((s) => programById[s.program]).map((s) => ({
+    ...s, name: programById[s.program].name, ages: programById[s.program].ages,
+    label: `${SHORT[s.day]} ${fmtTime(s.start)}`,
+  })),
+  ages: c.programs.items.filter((p) => p.id !== 'family').map((p) => ({ id: p.id, min: p.minAge, max: p.maxAge })),
+  tz: 'America/Halifax',
+  text: { kid: 'Kid', remove: c.trial.removeKid, hint: c.trial.programHint },
+};
+const navLinks = [['#programs', 'Programs'], ['#schedule', 'Schedule'], ['#pricing', 'Pricing'], ['#coaches', 'Coaches'], ['#faq', 'FAQ']];
+const arrow = '<svg class="link-tube__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="square"/></svg>';
+---
+<Base title={c.seo.title} description={c.seo.description}>
+  <header class="bar" data-bar>
+    <a class="bar__mark" href="#top" aria-label={`${c.studio.name}, back to top`}>
+      <span class="bar__box" aria-hidden="true"></span>{c.studio.name}
+    </a>
+    <nav class="bar__nav" aria-label="Main">
+      <ul>{navLinks.map(([h, l]) => <li><a href={h}>{l}</a></li>)}</ul>
+    </nav>
+    <a class="bar__cta" href="#trial">Free trial</a>
+    <button class="bar__menu" type="button" aria-expanded="false" aria-controls="menu" data-menu-btn>
+      <span class="sr-only">Menu</span>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="2" stroke-linecap="square" fill="none"/></svg>
+    </button>
+  </header>
+
+  <div class="menu" id="menu" hidden data-menu>
+    <nav aria-label="Menu">
+      <ul>{[...navLinks, ['#visit', 'Visit']].map(([h, l]) => <li><a href={h}>{l}</a></li>)}</ul>
+    </nav>
+    <a class="btn-tube" href="#trial">{c.hero.cta}</a>
+    <button class="menu__close" type="button" data-menu-close>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+      Close
+    </button>
+  </div>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero__photo">
+        <Img id={c.hero.image} alt={c.hero.alt} sizes="(min-width: 960px) 66vw, 100vw" eager />
+      </div>
+      <p class="hero__kanji" lang="ja">{c.studio.kanji}</p>
+      <div class="hero__copy">
+        <h1 id="hero-title" class="hero__name"><span>{c.hero.nameLine1}</span> <span>{c.hero.nameLine2}</span></h1>
+        <span class="tube tube--hero" aria-hidden="true"></span>
+        <p class="hero__lede"><strong>{c.hero.ledeStrong}</strong> {c.hero.lede}</p>
+        <a class="btn-tube" href="#trial">
+          {c.hero.cta}
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="square"/></svg>
+        </a>
+        <p class="next" data-next>{c.hero.nextFallback}</p>
+      </div>
+    </section>
+
+    <section class="traits" aria-labelledby="traits-title">
+      <div class="head">
+        <h2 id="traits-title" class="display">{c.traits.heading}</h2>
+        <p class="head__lede">{c.traits.lede}</p>
+      </div>
+      <ul class="traits__list">
+        {c.traits.items.map((t) => (
+          <li class="trait">
+            <div class="trait__photo"><Img id={t.image} alt={t.alt} sizes="(min-width: 960px) 50vw, 100vw" /></div>
+            <h3 class="trait__word">{t.word}</h3>
+            <p class="trait__line">{t.line}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="programs" id="programs" aria-labelledby="programs-title">
+      <div class="head">
+        <span class="tube" aria-hidden="true" data-draw></span>
+        <h2 id="programs-title" class="display">{c.programs.heading}</h2>
+        <p class="head__lede">{c.programs.lede}</p>
+      </div>
+      <ol class="programs__list">
+        {c.programs.items.map((p) => (
+          <li class="program" id={`program-${p.id}`}>
+            <div class="program__photo"><Img id={p.image} alt={p.alt} sizes="(min-width: 960px) 50vw, 100vw" /></div>
+            <div class="program__body">
+              <h3 class="program__name">{p.name}</h3>
+              <p class="program__meta"><span>{p.ages}</span><span>{p.length}</span><span>{p.price}</span></p>
+              <p class="program__blurb">{p.blurb}</p>
+              <ul class="program__learns">{p.learns.map((l) => <li>{l}</li>)}</ul>
+              <p class="program__times">
+                {sessionsFor(p.id).map((s) => <span><b>{SHORT[s.day]}</b> {fmtTime(s.start)}</span>)}
+              </p>
+              <a class="link-tube" href="#trial" data-program={p.id}>{fill(c.programs.linkLabel, { program: p.name })}<Fragment set:html={arrow} /></a>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="schedule" id="schedule" aria-labelledby="schedule-title">
+      <div class="head">
+        <span class="tube" aria-hidden="true" data-draw></span>
+        <h2 id="schedule-title" class="display">{c.schedule.heading}</h2>
+        <p class="head__lede">{c.schedule.lede}</p>
+      </div>
+      <div class="week" data-week>
+        {days.map((d) => (
+          <section class:list={['day', { 'day--off': !d.sessions.length }]} data-day={d.day} aria-labelledby={`day-${d.day}`}>
+            <h3 class="day__name" id={`day-${d.day}`}>
+              <button class="day__toggle" type="button" aria-expanded="true" aria-controls={`day-${d.day}-body`} data-day-toggle>
+                <span class="day__label">{d.label}<span class="day__today" data-today-label hidden> · today</span></span>
+                <span class="day__count">{d.sessions.length ? `${d.sessions.length} ${d.sessions.length === 1 ? 'class' : 'classes'}` : 'Rest'}</span>
+                <svg class="day__chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>
+              </button>
+            </h3>
+            <div class="day__body" id={`day-${d.day}-body`}>
+              {d.sessions.length ? (
+                <ul class="day__list">
+                  {d.sessions.map((s) => (
+                    <li class="slot" data-slot={`${d.day}-${s.start}`}>
+                      <span class="slot__time">{fmtTime(s.start)}<span class="slot__end">–{fmtTime(s.end)}</span></span>
+                      <span class="slot__name">{programById[s.program].name}</span>
+                      <span class="slot__ages">{programById[s.program].ages}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p class="day__rest">{c.schedule.restDay}</p>}
+            </div>
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <figure class="band"><Img id={c.bands.pricingImage} alt={c.bands.pricingAlt} /></figure>
+
+    <section class="pricing" id="pricing" aria-labelledby="pricing-title">
+      <div class="head">
+        <span class="tube" aria-hidden="true" data-draw></span>
+        <h2 id="pricing-title" class="display">{c.pricing.heading}</h2>
+        <p class="head__lede">{c.pricing.lede} {c.pricing.demoNote && <span class="demo">{c.pricing.demoNote}</span>}</p>
+      </div>
+      <ul class="plans">
+        {c.pricing.plans.map((p) => (
+          <li class:list={['plan', { 'plan--lit': p.featured }]}>
+            <h3 class="plan__name">{p.name}</h3>
+            <p class="plan__price"><span class="plan__num">{p.price}</span> <span class="plan__per">{p.per}</span></p>
+            <ul class="plan__lines">{p.lines.map((l) => <li>{l}</li>)}</ul>
+            {p.cta && <a class="btn-tube btn-tube--small" href="#trial">{p.cta}</a>}
+          </li>
+        ))}
+      </ul>
+      <ul class="notes">{c.pricing.notes.map((n) => <li>{n}</li>)}</ul>
+    </section>
+
+    <section class="belts" aria-labelledby="belts-title">
+      <div class="head">
+        <h2 id="belts-title" class="display">{c.belts.heading}</h2>
+        <p class="head__lede">{c.belts.lede}</p>
+      </div>
+      <figure class="band band--inset"><Img id={c.bands.beltsImage} alt={c.bands.beltsAlt} /></figure>
+      <ol class="belts__path">
+        {c.belts.items.map((b) => (
+          <li class="belt" style={`--belt:${/^#[0-9a-f]{3,8}$/i.test(b.hex) ? b.hex : '#ffffff'}`}>
+            <span class="belt__bar" aria-hidden="true"></span>
+            <span class="belt__name">{b.name}</span>
+            <span class="belt__when">{b.when}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="coaches" id="coaches" aria-labelledby="coaches-title">
+      <div class="head">
+        <span class="tube" aria-hidden="true" data-draw></span>
+        <h2 id="coaches-title" class="display">{c.coaches.heading}</h2>
+        <p class="head__lede">{c.coaches.lede} {c.coaches.demoNote && <span class="demo">{c.coaches.demoNote}</span>}</p>
+      </div>
+      <ul class="coaches__list">
+        {c.coaches.items.map((co) => (
+          <li class="coach">
+            {co.image && <div class="coach__photo"><Img id={co.image} alt={co.alt} sizes="(min-width: 640px) 33vw, 100vw" /></div>}
+            <h3 class="coach__name">{co.name}</h3>
+            <p class="coach__rank">{co.rank}</p>
+            <p class="coach__line">{co.line}</p>
+          </li>
+        ))}
+      </ul>
+      <figure class="oath">
+        {c.coaches.oathIntro && <figcaption class="oath__intro">{c.coaches.oathIntro}</figcaption>}
+        <blockquote>{c.coaches.oath.map((l) => <p>{l}</p>)}</blockquote>
+      </figure>
+    </section>
+
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <div class="head">
+        <span class="tube" aria-hidden="true" data-draw></span>
+        <h2 id="faq-title" class="display">{c.faq.heading}</h2>
+      </div>
+      <div class="faq__list">
+        {c.faq.items.map((f) => (
+          <details class="qa">
+            <summary>
+              <span>{f.q}</span>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+            </summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="trial" id="trial" aria-labelledby="trial-title">
+      <div class="trial__photo"><Img id={c.trial.image} alt={c.trial.alt} sizes="(min-width: 960px) 45vw, 100vw" /></div>
+      <div class="trial__body">
+        <h2 id="trial-title" class="display">{c.trial.heading}</h2>
+        <p class="head__lede">{c.trial.lede}</p>
+
+        <form class="form" novalidate data-form>
+          <div class="field">
+            <label for="parent">{c.trial.labelParent}</label>
+            <input id="parent" name="parent" type="text" autocomplete="name" required aria-describedby="parent-err" />
+            <p class="field__err" id="parent-err" hidden>Tell us who to contact.</p>
+          </div>
+          <div class="field">
+            <label for="email">{c.trial.labelEmail}</label>
+            <input id="email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required aria-describedby="email-err" />
+            <p class="field__err" id="email-err" hidden>Enter an email like name@example.com so we can confirm your trial.</p>
+          </div>
+          <div class="field">
+            <label for="phone">{c.trial.labelPhone} <span class="opt">(optional)</span></label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" />
+          </div>
+
+          <div class="kids" data-kids>
+            <h3 class="kids__title">{c.trial.kidsHeading}</h3>
+            <template data-kid-template>
+              <fieldset class="kid" data-kid>
+                <legend class="kid__legend"><span data-kid-label>Kid 1</span>
+                  <button type="button" class="kid__remove" data-kid-remove hidden>{c.trial.removeKid}</button>
+                </legend>
+                <div class="field-row">
+                  <div class="field">
+                    <label data-for="name">{c.trial.labelChild}</label>
+                    <input data-k="name" type="text" autocomplete="off" required />
+                    <p class="field__err" data-err="name" hidden>Add your kid’s first name.</p>
+                  </div>
+                  <div class="field field--age">
+                    <label data-for="age">{c.trial.labelAge}</label>
+                    <select data-k="age" required>
+                      <option value="">Pick</option>
+                      {Array.from({ length: 11 }, (_, i) => i + 4).map((a) => <option value={a}>{a}</option>)}
+                    </select>
+                    <p class="field__err" data-err="age" hidden>Pick an age.</p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label data-for="program">{c.trial.labelProgram}</label>
+                  <select data-k="program" required>
+                    <option value="">Choose a class</option>
+                    {c.programs.items.map((p) => <option value={p.id}>{p.name} · {p.ages}</option>)}
+                  </select>
+                  <p class="field__hint" data-hint>{c.trial.programHint}</p>
+                  <p class="field__err" data-err="program" hidden>Choose a class to try.</p>
+                </div>
+                <div class="field">
+                  <label data-for="session">{c.trial.labelSession}</label>
+                  <select data-k="session" required disabled>
+                    <option value="">Pick a class first</option>
+                  </select>
+                  <p class="field__err" data-err="session" hidden>Pick a day and time for this class.</p>
+                </div>
+              </fieldset>
+            </template>
+            <div data-kid-list></div>
+            <button type="button" class="link-add" data-kid-add>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>
+              {c.trial.addKid}
+            </button>
+            <p class="kids__note" data-sibling-note hidden>{fill(c.trial.siblingNote, { discount: String(c.pricing.siblingDiscount) })}</p>
+          </div>
+
+          <div class="field">
+            <label for="notes">{c.trial.labelNotes} <span class="opt">(optional)</span></label>
+            <textarea id="notes" name="notes" rows="3" placeholder={c.trial.notesPlaceholder}></textarea>
+          </div>
+          <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <p class="form__privacy">{c.trial.privacy} <a href="#privacy">Privacy</a></p>
+          <button class="btn-tube btn-tube--wide" type="submit"><span data-submit-label>{c.trial.submit}</span></button>
+          <p class="form__status" role="status" aria-live="polite" data-status></p>
+        </form>
+
+        <div class="done" hidden tabindex="-1" data-done>
+          <span class="tube" aria-hidden="true"></span>
+          <h3 class="display display--md" data-done-title>{c.trial.thankYouTitle}</h3>
+          <p data-done-text></p>
+          <button class="link-tube" type="button" data-again>{c.trial.againLabel}<Fragment set:html={arrow} /></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="visit" id="visit" aria-labelledby="visit-title">
+      <h2 id="visit-title" class="display">{c.visit.heading}</h2>
+      <div class="visit__grid">
+        <address>
+          <span class="visit__label">Address</span>
+          {c.studio.street}<br />{town} {c.studio.postal}<br />{c.studio.parking}
+        </address>
+        <div>
+          <span class="visit__label">Front desk</span>
+          <dl class="hours">{c.studio.deskHours.map((h) => (<><dt>{h.days}</dt><dd>{h.hours}</dd></>))}</dl>
+        </div>
+        <div>
+          <span class="visit__label">Talk to us</span>
+          <a class="visit__link" href={`tel:${c.studio.phone.replace(/[^\d+]/g, '')}`}>{c.studio.phone}</a>
+          <a class="visit__link" href={`mailto:${c.studio.email}`}>{c.studio.email}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="foot__name"><span lang="ja">{c.studio.kanji}</span> {c.studio.name} Taekwondo</p>
+    <div class="foot__legal" id="privacy">
+      <p><strong>Privacy.</strong> {c.footer.privacy}</p>
+      <p><strong>Accessibility.</strong> {c.footer.accessibility}</p>
+      <p><strong>Demo.</strong> {c.footer.demo}</p>
+    </div>
+    <div class="foot__base">
+      <p>{fill(c.footer.copyright, { year })}</p>
+      <p>{c.footer.credit}</p>
+      <a class="foot__staff" href="/login">{c.footer.staffLogin}</a>
+    </div>
+  </footer>
+
+  <script is:inline define:vars={{ clientData }}>window.__TK = clientData;</script>
+  <script>import '../scripts/site.ts';</script>
+</Base>

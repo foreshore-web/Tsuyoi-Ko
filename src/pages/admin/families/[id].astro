@@ -1,0 +1,192 @@
+---
+import App from '../../../layouts/App.astro';
+import { db, getContent } from '../../../lib/db';
+import { payStatus, PAY_LABEL, money, fmtDate, fmtTime, studioNow, familyFee, DAY_NAMES } from '../../../lib/studio';
+
+const id = Number(Astro.params.id);
+const user = Astro.locals.user!;
+const c = getContent();
+const now = studioNow();
+const back = (msg: string) => Astro.redirect(`/admin/families/${id}?done=${msg}`);
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const fd = await Astro.request.formData();
+  const s = (k: string, max = 2000) => String(fd.get(k) ?? '').trim().slice(0, max);
+  switch (fd.get('action')) {
+    case 'family':
+      if (!s('parent') || !s('email')) { error = 'Parent name and email are required.'; break; }
+      db.prepare('UPDATE families SET parent_name = ?, email = ?, phone = ?, notes = ? WHERE id = ?').run(s('parent'), s('email').toLowerCase(), s('phone'), s('notes'), id);
+      return back('family');
+    case 'student': {
+      const sid = Number(fd.get('student_id'));
+      const status = ['trial', 'active', 'inactive'].includes(s('status')) ? s('status') : 'trial';
+      db.prepare('UPDATE students SET first_name = ?, age = ?, program_id = ?, status = ?, belt = ?, notes = ? WHERE id = ? AND family_id = ?')
+        .run(s('first_name'), Number(fd.get('age')) || 0, s('program'), status, s('belt'), s('notes'), sid, id);
+      db.prepare('DELETE FROM enrollments WHERE student_id = ?').run(sid);
+      for (const sess of fd.getAll('sessions')) db.prepare('INSERT OR IGNORE INTO enrollments (student_id, session_id) VALUES (?, ?)').run(sid, String(sess));
+      return back('student');
+    }
+    case 'add-student':
+      if (!s('first_name')) { error = 'Add the student’s first name.'; break; }
+      db.prepare("INSERT INTO students (family_id, first_name, age, program_id, status) VALUES (?, ?, ?, ?, 'active')").run(id, s('first_name'), Number(fd.get('age')) || 0, s('program'));
+      return back('added');
+    case 'delete-student':
+      db.prepare('DELETE FROM students WHERE id = ? AND family_id = ?').run(Number(fd.get('student_id')), id);
+      return back('removed');
+    case 'pay': {
+      const cents = Math.round(Number(fd.get('amount')) * 100);
+      if (!(cents > 0)) { error = 'Enter an amount above zero.'; break; }
+      const period = /^\d{4}-\d{2}$/.test(s('period')) ? s('period') : now.date.slice(0, 7);
+      const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(s('paid_on')) ? s('paid_on') : now.date;
+      db.prepare('INSERT INTO payments (family_id, amount_cents, period, paid_on, method, note, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, cents, period, paidOn, s('method') || 'cash', s('note', 200), user.id);
+      return back('paid');
+    }
+    case 'delete-payment':
+      db.prepare('DELETE FROM payments WHERE id = ? AND family_id = ?').run(Number(fd.get('payment_id')), id);
+      return back('unpaid');
+    case 'delete-family':
+      db.prepare('DELETE FROM families WHERE id = ?').run(id);
+      return Astro.redirect('/admin/families?done=deleted');
+  }
+}
+
+const fam = db.prepare('SELECT * FROM families WHERE id = ?').get(id) as { id: number; parent_name: string; email: string; phone: string; notes: string; source: string; created_at: string } | undefined;
+if (!fam) return new Response('Family not found', { status: 404 });
+const students = db.prepare('SELECT * FROM students WHERE family_id = ? ORDER BY id').all(id) as { id: number; first_name: string; age: number; program_id: string; status: string; belt: string; notes: string }[];
+const enrolled = (sid: number) => new Set((db.prepare('SELECT session_id FROM enrollments WHERE student_id = ?').all(sid) as { session_id: string }[]).map((r) => r.session_id));
+const trials = db.prepare(`SELECT t.date, t.session_id, s.first_name FROM trials t JOIN students s ON s.id = t.student_id WHERE s.family_id = ? ORDER BY t.date`).all(id) as { date: string; session_id: string; first_name: string }[];
+const payments = db.prepare('SELECT p.*, u.name recorder FROM payments p LEFT JOIN users u ON u.id = p.recorded_by WHERE family_id = ? ORDER BY paid_on DESC, p.id DESC').all(id) as { id: number; amount_cents: number; period: string; paid_on: string; method: string; note: string; recorder: string | null }[];
+const ps = payStatus(id, c);
+const fee = familyFee(id, c);
+const sessions = [...c.schedule.sessions].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.start.localeCompare(b.start));
+const sessionById = Object.fromEntries(sessions.map((s) => [s.id, s]));
+const programs = c.programs.items;
+const belts = c.belts.items.map((b) => b.name);
+const done = Astro.url.searchParams.get('done');
+const DONE: Record<string, string> = { family: 'Family details saved.', student: 'Student saved.', added: 'Student added.', removed: 'Student removed.', paid: 'Payment recorded.', unpaid: 'Payment deleted.', created: 'Family created. Add their students below.' };
+
+// Fee breakdown for the sibling discount.
+const active = students.filter((s) => s.status === 'active').map((s) => ({ s, fee: programs.find((p) => p.id === s.program_id)?.monthlyFee ?? 0 })).sort((a, b) => b.fee - a.fee);
+const disc = c.pricing.siblingDiscount;
+---
+<App title={fam.parent_name} area="admin" current="/admin/families">
+  <div class="page__head">
+    <p class="small"><a href="/admin/families">← All families</a></p>
+    <h1 class="page__title" style="flex-basis: 100%">{fam.parent_name}</h1>
+    <p class="page__lede">{students.length} {students.length === 1 ? 'student' : 'students'} · joined {fmtDate(fam.created_at.slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' })} · from {fam.source}</p>
+  </div>
+  {done && DONE[done] && <p class="flash" role="status">{DONE[done]}</p>}
+  {error && <p class="flash flash--err" role="alert">{error}</p>}
+
+  <h2 class="sec">Contact</h2>
+  <form method="post" class="panel stack">
+    <input type="hidden" name="action" value="family" />
+    <div class="grid3">
+      <div class="f"><label for="f-parent">Parent name</label><input id="f-parent" name="parent" value={fam.parent_name} required /></div>
+      <div class="f"><label for="f-email">Email</label><input id="f-email" name="email" type="email" value={fam.email} required /></div>
+      <div class="f"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" value={fam.phone} /></div>
+    </div>
+    <div class="f"><label for="f-notes">Family notes <span class="muted">(staff can see these)</span></label><textarea id="f-notes" name="notes" rows="2">{fam.notes}</textarea></div>
+    <div><button class="btn btn--primary" type="submit">Save contact</button></div>
+  </form>
+
+  <h2 class="sec">Students</h2>
+  {students.map((s) => {
+    const en = enrolled(s.id);
+    return (
+      <form method="post" class="panel stack" id={`st-${s.id}`}>
+        <input type="hidden" name="student_id" value={s.id} />
+        <div class="grid3">
+          <div class="f"><label for={`s${s.id}-n`}>First name</label><input id={`s${s.id}-n`} name="first_name" value={s.first_name} required /></div>
+          <div class="f"><label for={`s${s.id}-a`}>Age</label><input id={`s${s.id}-a`} name="age" type="number" min="3" max="18" value={s.age} /></div>
+          <div class="f"><label for={`s${s.id}-p`}>Class</label>
+            <select id={`s${s.id}-p`} name="program">{programs.map((p) => <option value={p.id} selected={p.id === s.program_id}>{p.name}</option>)}</select></div>
+          <div class="f"><label for={`s${s.id}-st`}>Status</label>
+            <select id={`s${s.id}-st`} name="status">{[['trial', 'Trial'], ['active', 'Enrolled (billed)'], ['inactive', 'Inactive']].map(([v, l]) => <option value={v} selected={v === s.status}>{l}</option>)}</select></div>
+          <div class="f"><label for={`s${s.id}-b`}>Belt</label>
+            <select id={`s${s.id}-b`} name="belt">{[...new Set([...belts, s.belt])].map((b) => <option selected={b === s.belt}>{b}</option>)}</select></div>
+        </div>
+        <fieldset class="f">
+          <legend class="f__label">Regular classes</legend>
+          <div class="row">
+            {sessions.map((x) => (
+              <label class="check small"><input type="checkbox" name="sessions" value={x.id} checked={en.has(x.id)} /> {DAY_NAMES[x.day].slice(0, 3)} {fmtTime(x.start)} {programs.find((p) => p.id === x.program)?.name}</label>
+            ))}
+          </div>
+        </fieldset>
+        <div class="f"><label for={`s${s.id}-no`}>Notes (allergies, needs, goals)</label><textarea id={`s${s.id}-no`} name="notes" rows="2">{s.notes}</textarea></div>
+        <div class="row">
+          <button class="btn btn--primary btn--sm" type="submit" name="action" value="student">Save {s.first_name}</button>
+          <button class="btn btn--danger btn--sm" type="submit" name="action" value="delete-student" formnovalidate data-confirm={`Remove ${s.first_name} from this family? Their trial bookings go too.`}>Remove</button>
+        </div>
+      </form>
+    );
+  })}
+  <form method="post" class="panel row" style="align-items: end">
+    <input type="hidden" name="action" value="add-student" />
+    <div class="f" style="flex: 1 1 10rem"><label for="ns-n">Add a student: first name</label><input id="ns-n" name="first_name" required /></div>
+    <div class="f" style="width: 6rem"><label for="ns-a">Age</label><input id="ns-a" name="age" type="number" min="3" max="18" /></div>
+    <div class="f" style="flex: 1 1 10rem"><label for="ns-p">Class</label><select id="ns-p" name="program">{programs.map((p) => <option value={p.id}>{p.name}</option>)}</select></div>
+    <button class="btn btn--sm" type="submit">Add student</button>
+  </form>
+
+  {trials.length > 0 && (
+    <>
+      <h2 class="sec">Trial bookings</h2>
+      <ul class="panel stack">
+        {trials.map((t) => <li>{t.first_name}: {fmtDate(t.date)}{sessionById[t.session_id] && ` at ${fmtTime(sessionById[t.session_id].start)}`} · {programs.find((p) => p.id === sessionById[t.session_id]?.program)?.name ?? t.session_id}{t.date < now.date && <span class="muted"> (past)</span>}</li>)}
+      </ul>
+    </>
+  )}
+
+  <h2 class="sec">Billing</h2>
+  <div class="panel stack">
+    <p class="row"><span class={`chip chip--${ps.state}`}>{PAY_LABEL[ps.state]}</span> <span class="num">{ps.due ? `${money(ps.paid)} paid of ${money(ps.due)} for ${fmtDate(`${ps.period}-01`, { month: 'long', year: 'numeric' })}` : 'No enrolled students, so nothing is billed.'}</span></p>
+    {active.length > 0 && (
+      <ul class="small muted">
+        {active.map((a, i) => <li>{a.s.first_name}: {money(a.fee * 100)}{i > 0 && disc ? ` − ${disc}% sibling discount = ${money(Math.round(a.fee * (1 - disc / 100) * 100))}` : ''}</li>)}
+        <li><strong style="color: var(--text)">Monthly total: {money(fee)}</strong></li>
+      </ul>
+    )}
+    <form method="post" class="grid3" style="align-items: end">
+      <input type="hidden" name="action" value="pay" />
+      <div class="f"><label for="p-amt">Amount ($)</label><input id="p-amt" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" value={ps.due > ps.paid ? ((ps.due - ps.paid) / 100).toFixed(2) : ''} required /></div>
+      <div class="f"><label for="p-per">For month</label><input id="p-per" name="period" type="month" value={ps.period} /></div>
+      <div class="f"><label for="p-on">Paid on</label><input id="p-on" name="paid_on" type="date" value={now.date} /></div>
+      <div class="f"><label for="p-m">Method</label><select id="p-m" name="method"><option>e-transfer</option><option>cash</option><option>card</option><option>cheque</option></select></div>
+      <div class="f"><label for="p-note">Note <span class="muted">(optional)</span></label><input id="p-note" name="note" /></div>
+      <div><button class="btn btn--primary" type="submit">Record payment</button></div>
+    </form>
+  </div>
+  {payments.length > 0 && (
+    <div class="table-wrap" style="margin-top: var(--s3)">
+      <table class="table table--stack">
+        <thead><tr><th>Paid on</th><th>For</th><th class="num">Amount</th><th>Method</th><th>Recorded by</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          {payments.map((p) => (
+            <tr>
+              <td data-label="Paid on">{fmtDate(p.paid_on, { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+              <td data-label="For">{fmtDate(`${p.period}-01`, { month: 'short', year: 'numeric' })}</td>
+              <td data-label="Amount" class="num">{money(p.amount_cents)}</td>
+              <td data-label="Method">{p.method}{p.note && <span class="muted small"> · {p.note}</span>}</td>
+              <td data-label="Recorded by">{p.recorder ?? '–'}</td>
+              <td><form method="post"><input type="hidden" name="action" value="delete-payment" /><input type="hidden" name="payment_id" value={p.id} /><button class="btn btn--ghost btn--sm" type="submit" data-confirm="Delete this payment record?">Delete</button></form></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  <h2 class="sec">Danger zone</h2>
+  <form method="post" class="panel row">
+    <input type="hidden" name="action" value="delete-family" />
+    <p style="flex: 1 1 20rem" class="muted">Deletes the family, its students, trial bookings and payment history. Use this for PIPEDA deletion requests.</p>
+    <button class="btn btn--danger" type="submit" data-confirm={`Delete ${fam.parent_name}'s family and all their records? This can't be undone.`}>Delete family</button>
+  </form>
+  <script>
+    document.querySelectorAll<HTMLButtonElement>('[data-confirm]').forEach((b) =>
+      b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm!)) e.preventDefault(); }));
+  </script>
+</App>

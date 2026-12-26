@@ -1,0 +1,70 @@
+---
+import App from '../../../layouts/App.astro';
+import { db, getContent } from '../../../lib/db';
+import { payStatus, PAY_LABEL, money } from '../../../lib/studio';
+
+const c = getContent();
+const programs = Object.fromEntries(c.programs.items.map((p) => [p.id, p.name]));
+const filter = Astro.url.searchParams.get('filter') ?? 'all';
+const q = (Astro.url.searchParams.get('q') ?? '').trim().toLowerCase();
+
+if (Astro.request.method === 'POST') {
+  const fd = await Astro.request.formData();
+  const parent = String(fd.get('parent') ?? '').trim();
+  const email = String(fd.get('email') ?? '').trim().toLowerCase();
+  if (parent && email) {
+    const r = db.prepare("INSERT INTO families (parent_name, email, phone, source) VALUES (?, ?, ?, 'admin')").run(parent, email, String(fd.get('phone') ?? ''));
+    return Astro.redirect(`/admin/families/${r.lastInsertRowid}?done=created`);
+  }
+}
+
+const fams = db.prepare('SELECT * FROM families ORDER BY created_at DESC, id DESC').all() as { id: number; parent_name: string; email: string; phone: string; created_at: string; source: string }[];
+const kids = db.prepare('SELECT family_id, first_name, age, program_id, status FROM students ORDER BY id').all() as { family_id: number; first_name: string; age: number; program_id: string; status: string }[];
+const rows = fams.map((f) => ({ ...f, kids: kids.filter((k) => k.family_id === f.id), pay: payStatus(f.id, c) }))
+  .filter((f) => filter === 'all' || (filter === 'owing' ? ['due', 'overdue'].includes(f.pay.state) : filter === 'trial' ? f.kids.some((k) => k.status === 'trial') : true))
+  .filter((f) => !q || `${f.parent_name} ${f.email} ${f.phone} ${f.kids.map((k) => k.first_name).join(' ')}`.toLowerCase().includes(q));
+const tabs = [['all', 'All'], ['owing', 'Owing'], ['trial', 'Trials']];
+---
+<App title="Families & students" area="admin">
+  <div class="page__head">
+    <h1 class="page__title">Families</h1>
+    <p class="page__lede">Each family holds one or more students. Billing is per family, with the sibling discount ({c.pricing.siblingDiscount}%) applied to every kid after the first.</p>
+  </div>
+  <div class="row" style="margin-bottom: var(--s3)">
+    <nav aria-label="Filter" class="row">
+      {tabs.map(([k, l]) => <a class:list={['btn btn--sm', { 'btn--primary': filter === k }]} href={`/admin/families?filter=${k}`} aria-current={filter === k ? 'page' : undefined}>{l}</a>)}
+    </nav>
+    <form method="get" class="row" style="margin-left: auto" role="search">
+      <input type="hidden" name="filter" value={filter} />
+      <label class="sr-only" for="q">Search families</label>
+      <input class="input" id="q" name="q" type="search" placeholder="Search name, email, kid…" value={q} style="width: 14rem" />
+      <button class="btn btn--sm" type="submit">Search</button>
+    </form>
+  </div>
+
+  {rows.length === 0 ? <p class="panel muted">No families match.</p> : (
+    <div class="table-wrap">
+      <table class="table table--stack">
+        <thead><tr><th>Family</th><th>Students</th><th>Payment</th><th class="num">This month</th></tr></thead>
+        <tbody>
+          {rows.map((f) => (
+            <tr>
+              <td data-label="Family"><a href={`/admin/families/${f.id}`}>{f.parent_name}</a><br /><span class="small muted">{f.email}</span></td>
+              <td data-label="Students">{f.kids.length ? f.kids.map((k) => <span style="display:block">{k.first_name} ({k.age}) · {programs[k.program_id] ?? k.program_id}{k.status !== 'active' && <span class="muted"> · {k.status}</span>}</span>) : <span class="muted">None</span>}</td>
+              <td data-label="Payment"><span class={`chip chip--${f.pay.state}`}>{PAY_LABEL[f.pay.state]}</span></td>
+              <td data-label="This month" class="num">{f.pay.due ? `${money(f.pay.paid)} / ${money(f.pay.due)}` : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  <h2 class="sec">Add a family</h2>
+  <form method="post" class="panel grid3">
+    <div class="f"><label for="nf-parent">Parent name</label><input id="nf-parent" name="parent" required autocomplete="off" /></div>
+    <div class="f"><label for="nf-email">Email</label><input id="nf-email" name="email" type="email" required autocomplete="off" /></div>
+    <div class="f"><label for="nf-phone">Phone <span class="muted">(optional)</span></label><input id="nf-phone" name="phone" type="tel" autocomplete="off" /></div>
+    <div><button class="btn btn--primary" type="submit">Add family</button></div>
+  </form>
+</App>

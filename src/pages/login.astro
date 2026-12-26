@@ -1,0 +1,61 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '../styles/app.css';
+import { login, loginBlocked } from '../lib/auth';
+
+const nextRaw = Astro.url.searchParams.get('next') ?? '';
+const safeNext = /^\/(?!\/)[\w\-/]*$/.test(nextRaw) ? nextRaw : '';
+const home = (role: string) => safeNext && (role === 'admin' || !safeNext.startsWith('/admin')) ? safeNext : role === 'admin' ? '/admin' : '/schedule';
+
+if (Astro.locals.user) return Astro.redirect(home(Astro.locals.user.role));
+
+let error = '';
+let email = '';
+if (Astro.request.method === 'POST') {
+  const fd = await Astro.request.formData();
+  email = String(fd.get('email') ?? '').trim();
+  const password = String(fd.get('password') ?? '');
+  if (loginBlocked(email.toLowerCase())) error = 'Too many tries. Wait ten minutes, or ask the studio admin to reset your password.';
+  else {
+    const user = login(email, password, Astro.cookies, Astro.url.protocol === 'https:');
+    if (user) return Astro.redirect(home(user.role));
+    error = 'That email and password don’t match a staff account.';
+  }
+}
+---
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Staff login · Tsuyoi Ko</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main class="login" id="main">
+      <div class="login__card">
+        <a class="login__mark" href="/"><span class="top__box" aria-hidden="true"></span>Tsuyoi Ko</a>
+        <div class="stack">
+          <h1 class="login__title">Staff login</h1>
+          <span class="login__rule" aria-hidden="true"></span>
+          <p class="muted">For coaches and front desk. Parents don’t need an account: book a trial from the <a href="/#trial">home page</a>.</p>
+        </div>
+        {error && <p class="flash flash--err" role="alert" id="login-err">{error}</p>}
+        <form method="post" class="stack" novalidate>
+          <div class="f">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required value={email} aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'login-err' : undefined} autofocus={!email} />
+          </div>
+          <div class="f">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required aria-invalid={error ? 'true' : undefined} autofocus={!!email} />
+          </div>
+          <button class="btn btn--primary" type="submit">Log in</button>
+        </form>
+        <p class="small muted">Forgot your password? Ask the studio admin to reset it.</p>
+      </div>
+    </main>
+  </body>
+</html>

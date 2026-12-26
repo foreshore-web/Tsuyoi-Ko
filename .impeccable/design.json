@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "title": "Design System: Tsuyoi Ko",
+  "extensions": {
+    "colorMeta": {
+      "stage": {
+        "role": "neutral",
+        "displayName": "Stage Black",
+        "canonical": "#060607",
+        "tonalRamp": [
+          "#060607",
+          "#111114",
+          "#1d1d22",
+          "#2a2a31",
+          "#4a4a55",
+          "#77777f",
+          "#b0b0b8",
+          "#ececef"
+        ]
+      },
+      "floor": {
+        "role": "neutral",
+        "displayName": "Floor Black",
+        "canonical": "#111114",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#111114",
+          "#1d1d22",
+          "#2a2a31",
+          "#4a4a55",
+          "#77777f",
+          "#b0b0b8",
+          "#ececef"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#2a2a31",
+        "tonalRamp": [
+          "#131317",
+          "#1d1d22",
+          "#2a2a31",
+          "#3a3a43",
+          "#4a4a55",
+          "#77777f",
+          "#b0b0b8",
+          "#ececef"
+        ]
+      },
+      "dobok-white": {
+        "role": "neutral",
+        "displayName": "Dobok White",
+        "canonical": "#f6f6f4",
+        "tonalRamp": [
+          "#262624",
+          "#40403e",
+          "#5f5f5c",
+          "#82827f",
+          "#a6a6a3",
+          "#c9c9c6",
+          "#e4e4e1",
+          "#f6f6f4"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Text",
+        "canonical": "#c4c4cc",
+        "tonalRamp": [
+          "#22222a",
+          "#3a3a43",
+          "#55555f",
+          "#73737d",
+          "#9a9aa4",
+          "#c4c4cc",
+          "#dedee3",
+          "#f2f2f4"
+        ]
+      },
+      "text-tertiary": {
+        "role": "neutral",
+        "displayName": "Tertiary Text",
+        "canonical": "#9a9aa4",
+        "tonalRamp": [
+          "#22222a",
+          "#3a3a43",
+          "#55555f",
+          "#73737d",
+          "#9a9aa4",
+          "#c4c4cc",
+          "#dedee3",
+          "#f2f2f4"
+        ]
+      },
+      "neon": {
+        "role": "primary",
+        "displayName": "Neon Red",
+        "canonical": "#ff2436",
+        "tonalRamp": [
+          "#3d0409",
+          "#6b0811",
+          "#a30d1b",
+          "#d81526",
+          "#ff2436",
+          "#ff5866",
+          "#ff9aa3",
+          "#ffe4e7"
+        ]
+      },
+      "neon-core": {
+        "role": "primary",
+        "displayName": "Neon Core",
+        "canonical": "#ffd6da",
+        "tonalRamp": [
+          "#3d0409",
+          "#6b0811",
+          "#a30d1b",
+          "#d81526",
+          "#ff5866",
+          "#ff9aa3",
+          "#ffd6da",
+          "#fff2f3"
+        ]
+      },
+      "neon-text": {
+        "role": "primary",
+        "displayName": "Neon Text",
+        "canonical": "#ff5866",
+        "tonalRamp": [
+          "#3d0409",
+          "#6b0811",
+          "#a30d1b",
+          "#d81526",
+          "#ff2436",
+          "#ff5866",
+          "#ff9aa3",
+          "#ffe4e7"
+        ]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Error",
+        "canonical": "#ff8a94",
+        "tonalRamp": [
+          "#3a0a0f",
+          "#64141c",
+          "#93202b",
+          "#c3323f",
+          "#ee5a66",
+          "#ff8a94",
+          "#ffbcc2",
+          "#ffe9eb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-hero": {
+        "displayName": "Display Hero",
+        "purpose": "The studio name in the hero only, stacked over two lines."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Every section heading; medium variant for the form confirmation."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Program names; trait words run larger and overlap their photo."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Day, plan, belt, coach and footer names; mobile menu links."
+      },
+      "label-button": {
+        "displayName": "Button Label",
+        "purpose": "Tube buttons and the nav CTA, uppercase at 75% width."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "The line under each section heading, Secondary Text, max 34ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running copy; 1.125rem from 960px."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Times, meta, hints, notes, footer."
+      },
+      "kanji": {
+        "displayName": "Kanji Sign",
+        "purpose": "The vertical lit 強い子 in the hero only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "glow",
+        "value": "0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4)",
+        "purpose": "The tube line, the next-class marker, the featured-plan tube."
+      },
+      {
+        "name": "glow-soft",
+        "value": "0 0 3px #ff2436, 0 0 10px rgb(255 36 54 / 0.55)",
+        "purpose": "Small neon parts: nav CTA, list dashes, next-class dot, wordmark square, focused fields."
+      },
+      {
+        "name": "tube-button",
+        "value": "0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4), inset 0 0 12px rgb(255 36 54 / 0.45)",
+        "purpose": "Tube button, lit inside and out."
+      },
+      {
+        "name": "sign",
+        "value": "text-shadow: 0 0 10px rgb(255 36 54 / 0.9), 0 0 2px #ff2436",
+        "purpose": "The vertical 強い子 in the hero, the only lit type."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All transitions and the tube draw."
+      },
+      {
+        "name": "tube-draw",
+        "value": "scaleX 0 to 1, 1s ease-out (1.2s for the hero tube)",
+        "purpose": "A neon tube drawing itself left to right on scroll into view."
+      },
+      {
+        "name": "ignite",
+        "value": "0.5s steps(1, end): opacity 1, 0.45 at 30%, 1 at 45%",
+        "purpose": "One flicker as the tube comes on."
+      },
+      {
+        "name": "hover",
+        "value": "0.18s ease-out background/color; arrow translateX(4px) 0.25s",
+        "purpose": "Tube button and link hover."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "durations 0.01ms; tubes shown lit",
+        "purpose": "prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Tube Button",
+      "kind": "button",
+      "refersTo": "button-tube",
+      "description": "The primary action, drawn as a lit neon tube pill.",
+      "html": "<a class=\"ds-btn-tube\" href=\"#\">Book a free trial<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" aria-hidden=\"true\"><path d=\"M4 12h15M13 6l6 6-6 6\" stroke=\"currentColor\" stroke-width=\"2.2\" fill=\"none\" stroke-linecap=\"square\"/></svg></a>",
+      "css": ".ds-btn-tube { display: inline-flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.625rem; padding: 0 1.375rem 0 1.5rem; border: 2px solid #ffd6da; border-radius: 999px; background: rgb(6 6 7 / 0.55); color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; font-weight: 850; font-stretch: 75%; font-size: 1.375rem; text-transform: uppercase; letter-spacing: 0.02em; text-decoration: none; cursor: pointer; box-shadow: 0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4), inset 0 0 12px rgb(255 36 54 / 0.45); transition: background-color 0.18s cubic-bezier(0.16,1,0.3,1), color 0.18s cubic-bezier(0.16,1,0.3,1), transform 0.12s cubic-bezier(0.16,1,0.3,1); } .ds-btn-tube svg { display: block; transition: transform 0.25s cubic-bezier(0.16,1,0.3,1); } .ds-btn-tube:hover { background: #ff2436; color: #060607; } .ds-btn-tube:hover svg { transform: translateX(4px); } .ds-btn-tube:focus-visible { outline: 3px solid #ffd6da; outline-offset: 3px; } .ds-btn-tube:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Tube Button Small",
+      "kind": "button",
+      "refersTo": "button-tube-small",
+      "description": "Compact tube button for the featured price row.",
+      "html": "<a class=\"ds-btn-tube-sm\" href=\"#\">Book it</a>",
+      "css": ".ds-btn-tube-sm { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.375rem 0 1.5rem; border: 2px solid #ffd6da; border-radius: 999px; background: rgb(6 6 7 / 0.55); color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; font-weight: 850; font-stretch: 75%; font-size: 1.125rem; text-transform: uppercase; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4), inset 0 0 12px rgb(255 36 54 / 0.45); transition: background-color 0.18s, color 0.18s, transform 0.12s; } .ds-btn-tube-sm:hover { background: #ff2436; color: #060607; } .ds-btn-tube-sm:focus-visible { outline: 3px solid #ffd6da; outline-offset: 3px; } .ds-btn-tube-sm:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Tube Link",
+      "kind": "button",
+      "refersTo": "link-tube",
+      "description": "Secondary action with a red underline and a drawn arrow.",
+      "html": "<a class=\"ds-link-tube\" href=\"#\">Try Juniors free<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\"><path d=\"M4 12h15M13 6l6 6-6 6\" stroke=\"currentColor\" stroke-width=\"2.4\" fill=\"none\" stroke-linecap=\"square\"/></svg></a>",
+      "css": ".ds-link-tube { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; font-weight: 750; font-size: 1.0625rem; text-decoration: none; background-image: linear-gradient(#ff2436, #ff2436); background-size: 100% 2px; background-position: 0 85%; background-repeat: no-repeat; transition: color 0.18s; } .ds-link-tube svg { display: block; transition: transform 0.25s cubic-bezier(0.16,1,0.3,1); } .ds-link-tube:hover { color: #ff5866; } .ds-link-tube:hover svg { transform: translateX(4px); } .ds-link-tube:focus-visible { outline: 3px solid #ffd6da; outline-offset: 3px; } .ds-link-tube:active { color: #ff2436; }"
+    },
+    {
+      "name": "Neon Tube",
+      "kind": "custom",
+      "refersTo": "neon-tube",
+      "description": "Signature 3px light line that divides, frames and points; draws itself on.",
+      "html": "<div class=\"ds-stage\"><span class=\"ds-tube\"></span><h2 class=\"ds-display\">The week</h2></div>",
+      "css": ".ds-stage { background: #060607; padding: 2rem; } .ds-tube { display: block; height: 3px; width: min(9rem, 40%); background: #ffd6da; border-radius: 2px; box-shadow: 0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4); transform-origin: left center; animation: ds-draw 1s cubic-bezier(0.16,1,0.3,1) both, ds-ignite 0.5s 0.9s steps(1, end) 1; } .ds-display { margin: 1.5rem 0 0; color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 0.86; letter-spacing: -0.005em; font-size: clamp(3.25rem, 15vw, 6rem); } @keyframes ds-draw { from { transform: scaleX(0); box-shadow: none; } to { transform: scaleX(1); } } @keyframes ds-ignite { 0% { opacity: 1; } 30% { opacity: 0.45; } 45% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .ds-tube { animation: none; } }"
+    },
+    {
+      "name": "Header",
+      "kind": "nav",
+      "refersTo": "nav-cta",
+      "description": "Fixed bar: neon-square wordmark, inline links, compact pill CTA.",
+      "html": "<header class=\"ds-bar\"><a class=\"ds-bar-mark\" href=\"#\"><span class=\"ds-bar-box\"></span>Tsuyoi Ko</a><nav><a class=\"ds-bar-link\" href=\"#\">Programs</a><a class=\"ds-bar-link\" href=\"#\">Schedule</a><a class=\"ds-bar-link\" href=\"#\">Pricing</a></nav><a class=\"ds-bar-cta\" href=\"#\">Free trial</a></header>",
+      "css": ".ds-bar { display: flex; align-items: center; gap: 1rem; height: 3.75rem; padding: 0 1.25rem; background: rgb(6 6 7 / 0.78); border-bottom: 1px solid #2a2a31; backdrop-filter: blur(12px) saturate(1.2); color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; } .ds-bar nav { margin-left: auto; display: flex; gap: 0.5rem; } .ds-bar-mark { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; color: #f6f6f4; font-weight: 900; font-stretch: 62%; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.03em; text-decoration: none; } .ds-bar-box { width: 1rem; height: 1rem; border: 2px solid #ffd6da; box-shadow: 0 0 3px #ff2436, 0 0 10px rgb(255 36 54 / 0.55), inset 0 0 4px #ff2436; } .ds-bar-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; color: #c4c4cc; font-weight: 700; text-decoration: none; } .ds-bar-link:hover { color: #f6f6f4; } .ds-bar-cta { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.1rem; border: 2px solid #ffd6da; border-radius: 999px; color: #f6f6f4; box-shadow: 0 0 3px #ff2436, 0 0 10px rgb(255 36 54 / 0.55); font-weight: 850; font-stretch: 75%; text-transform: uppercase; text-decoration: none; } .ds-bar-cta:hover { background: #ff2436; color: #060607; } .ds-bar a:focus-visible { outline: 3px solid #ffd6da; outline-offset: 3px; } .ds-bar-cta:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Schedule Rows",
+      "kind": "custom",
+      "refersTo": "schedule-slot",
+      "description": "Ruled rows, no cards; the next class is marked by a short vertical tube.",
+      "html": "<ul class=\"ds-day\"><li class=\"ds-slot\"><span class=\"ds-slot-time\">4:00 PM<span class=\"ds-slot-end\">–4:30 PM</span></span><span class=\"ds-slot-name\">Little Tigers</span><span class=\"ds-slot-ages\">Ages 4–6</span></li><li class=\"ds-slot ds-is-next\"><span class=\"ds-slot-time\">5:15 PM<span class=\"ds-slot-end\">–6:00 PM</span></span><span class=\"ds-slot-name\">Juniors</span><span class=\"ds-slot-ages\">Ages 7–10</span></li></ul>",
+      "css": ".ds-day { list-style: none; margin: 0; padding: 1rem; background: #060607; color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; font-size: 1.0625rem; } .ds-slot { position: relative; display: grid; grid-template-columns: 6.75rem 1fr; grid-template-areas: 'time name' 'time ages'; column-gap: 1rem; padding: 0.8rem 0; border-top: 1px solid #2a2a31; font-variant-numeric: tabular-nums; } .ds-slot:first-child { border-top: 0; } .ds-slot-time { grid-area: time; font-weight: 800; line-height: 1.25; } .ds-slot-end { display: block; font-weight: 500; font-size: 0.875rem; color: #9a9aa4; } .ds-slot-name { grid-area: name; font-weight: 750; } .ds-slot-ages { grid-area: ages; font-size: 0.9375rem; color: #c4c4cc; } .ds-is-next { padding-left: 1.1rem; } .ds-is-next::before { content: ''; position: absolute; left: 0; top: 0.85rem; bottom: 0.85rem; width: 3px; border-radius: 2px; background: #ffd6da; box-shadow: 0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4); }"
+    },
+    {
+      "name": "Price Row",
+      "kind": "card",
+      "refersTo": "plan",
+      "description": "A ruled price-list row; the featured plan carries a tube on its top rule.",
+      "html": "<div class=\"ds-plan ds-plan-lit\"><h3 class=\"ds-plan-name\">Little Tigers</h3><p class=\"ds-plan-price\"><span class=\"ds-plan-num\">$85</span><span class=\"ds-plan-per\">per month</span></p><ul class=\"ds-plan-lines\"><li>Two classes a week</li><li>Uniform included</li></ul></div>",
+      "css": ".ds-plan { position: relative; padding: 1.5rem 0; border-top: 1px solid #2a2a31; border-bottom: 1px solid #2a2a31; background: #060607; color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; } .ds-plan-lit::before { content: ''; position: absolute; left: 0; top: -2px; width: min(9rem, 40%); height: 3px; border-radius: 2px; background: #ffd6da; box-shadow: 0 0 4px #ff2436, 0 0 14px rgb(255 36 54 / 0.75), 0 0 36px rgb(255 36 54 / 0.4); } .ds-plan-name { margin: 0; font-weight: 900; font-stretch: 62%; text-transform: uppercase; font-size: 2rem; line-height: 1; } .ds-plan-price { display: flex; align-items: baseline; gap: 0.5rem; margin: 0.5rem 0 0; } .ds-plan-num { font-weight: 900; font-stretch: 62%; font-size: 4rem; line-height: 0.9; font-variant-numeric: tabular-nums; } .ds-plan-per { color: #c4c4cc; font-weight: 600; } .ds-plan-lines { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.3rem; color: #c4c4cc; } .ds-plan-lines li { display: flex; gap: 0.7rem; align-items: baseline; } .ds-plan-lines li::before { content: ''; flex: none; width: 0.9rem; height: 2px; background: #ffd6da; box-shadow: 0 0 3px #ff2436, 0 0 10px rgb(255 36 54 / 0.55); transform: translateY(-0.3rem); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Trial form field on Floor Black; focus lights the border.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-email\">Email</label><input id=\"ds-email\" class=\"ds-input\" type=\"email\" /><p class=\"ds-field-err\">Enter an email like name@example.com so we can confirm your trial.</p></div>",
+      "css": ".ds-field { display: grid; gap: 0.4rem; padding: 1rem; background: #060607; color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; } .ds-field label { font-weight: 750; } .ds-input { width: 100%; box-sizing: border-box; min-height: 3.25rem; padding: 0.75rem 0.9rem; border: 1px solid #4a4a55; border-radius: 0.6rem; background: #111114; color: #f6f6f4; font: inherit; font-size: 1.0625rem; caret-color: #ff2436; transition: border-color 0.15s, box-shadow 0.15s; } .ds-input:hover { border-color: #77777f; } .ds-input:focus-visible { outline: none; border-color: #ffd6da; box-shadow: 0 0 0 1px #ffd6da, 0 0 3px #ff2436, 0 0 10px rgb(255 36 54 / 0.55); } .ds-input:active { border-color: #ffd6da; } .ds-input[aria-invalid='true'] { border-color: #ff8a94; } .ds-field-err { margin: 0; color: #ff8a94; font-size: 0.9375rem; font-weight: 600; }"
+    },
+    {
+      "name": "FAQ Disclosure",
+      "kind": "custom",
+      "refersTo": "qa",
+      "description": "Ruled details row with a rotating red plus.",
+      "html": "<details class=\"ds-qa\"><summary><span>Is it safe?</span><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\" stroke=\"currentColor\" stroke-width=\"2\" fill=\"none\"/></svg></summary><p>Yes. Contact is light and supervised.</p></details>",
+      "css": ".ds-qa { border-top: 1px solid #2a2a31; border-bottom: 1px solid #2a2a31; background: #060607; color: #f6f6f4; font-family: 'Archivo Variable', 'Archivo', system-ui, sans-serif; padding: 0 1rem; } .ds-qa summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3.5rem; padding: 1rem 0; font-weight: 750; font-size: 1.125rem; cursor: pointer; list-style: none; } .ds-qa summary::-webkit-details-marker { display: none; } .ds-qa summary svg { flex: none; color: #ff5866; transition: transform 0.25s cubic-bezier(0.16,1,0.3,1); } .ds-qa[open] summary svg { transform: rotate(45deg); } .ds-qa summary:hover span { text-decoration: underline; text-decoration-color: #ff2436; } .ds-qa summary:focus-visible { outline: 3px solid #ffd6da; outline-offset: 3px; } .ds-qa summary:active span { color: #ff5866; } .ds-qa p { margin: 0; padding: 0 0 1.5rem; max-width: 60ch; color: #c4c4cc; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Neon Stage",
+    "overview": "Every screen is the same black stage the studio's photos were shot on, lit by one red neon tube. The kids in white doboks are the brightest thing in view; type is dobok white, and the only colour is the red of the light. Light is the structure: a thin white-hot tube with a red glow divides sections, frames the primary action, marks the next class and the featured price. There are no cards, no brush strokes and no boxed photos.\n\nPhotos lead. Each section gets one image that says what the section means, and photos bleed off their own edge into the stage through feathered masks, never sitting in frames. Hierarchy comes from scale contrast alone: condensed Archivo at weight 900 fills the measure for names and headings, against plain normal-width Archivo body copy. Motion is a line drawing itself and flickering on like a real tube, never fades or slides.\n\nFierce in spirit, safe in substance: it should read badass to a ten-year-old over a parent's shoulder and still let the parent find the schedule, the price and the trial form in seconds on a phone.",
+    "keyCharacteristics": [
+      "One black ground, one red light, white type and white doboks.",
+      "Neon tube lines as dividers, frames and pointers; glow lives only on things that are light.",
+      "Condensed (62% width) 900-weight uppercase display set very tight against plain body.",
+      "Full-bleed, feathered photographs; one image per section.",
+      "Ruled rows (1px rule lines) in place of cards, for schedule and pricing."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Red is the only hue in the interface. If a second accent appears outside belt data or photographs, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Glow Is A Light Source Rule",
+        "body": "Glow (`--glow`, `--glow-soft`) belongs only on things drawn as neon: the tube line, tube buttons and the nav CTA, the wordmark's small neon square, the next-class dot and marker, list dashes, focused fields, and the vertical 強い子 sign. Never on cards, photos or body and display type.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scale Alone Rule",
+        "body": "Hierarchy comes from size and width contrast between condensed 900 display and plain body. No eyebrows, kickers or small tracked labels above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Feather Not Frame Rule",
+        "body": "Photos never get borders, radii or shadows. They end by masking into the stage (gradient masks top and bottom on phones, toward the copy on desktop).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the ground Stage Black (#060607) on every screen and let the white doboks in the photos be the brightest thing.",
+      "Do use the neon tube (3px, Neon Core #ffd6da with `glow`) as the device that divides, frames and points.",
+      "Do set names and headings in Archivo 900 at 62% width, uppercase, line-height 0.8 to 0.86, and let them fill the measure.",
+      "Do give each section one photograph and feather it into the stage with a mask.",
+      "Do use 1px Rule (#2a2a31) lines between rows of schedule, prices, belts and FAQs.",
+      "Do animate by drawing a line and flickering it on; show it lit under reduced motion.",
+      "Do keep touch targets at least 2.75rem and label demo content as demo."
+    ],
+    "donts": [
+      "Don't add cards, panels or boxed regions with backgrounds and radii for content groups.",
+      "Don't add a second accent colour; belt colours stay inside the belt path.",
+      "Don't put glow on boxes, photos or text other than the 強い子 sign.",
+      "Don't use brush strokes, brush-style kanji or textures.",
+      "Don't frame photos with borders, radii or shadows.",
+      "Don't use eyebrows, kickers or tracked uppercase labels above headings, or glyph characters (such as arrows or plus signs typed as text) as icons; draw icons as SVG strokes.",
+      "Don't fade or slide content in; the only entrance motion is the tube drawing itself."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "d645200581c8932914f148c36493c9c6eb4b36a651e485d01983c853a090ba8b"
+  }
+}

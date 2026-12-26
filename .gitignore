@@ -1,0 +1,9 @@
+# Installed or generated per computer
+node_modules/
+dist/
+.astro/
+.DS_Store
+
+# Database, uploads and first-run passwords: never commit
+data/
+.env*

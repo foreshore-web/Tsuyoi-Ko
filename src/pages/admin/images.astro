@@ -1,0 +1,77 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import App from '../../layouts/App.astro';
+import { db, getContent, UPLOAD_DIR } from '../../lib/db';
+import { ingestImage, listImages } from '../../lib/images';
+
+let error = '';
+if (Astro.request.method === 'POST') {
+  const fd = await Astro.request.formData();
+  if (fd.get('action') === 'upload') {
+    const files = fd.getAll('files').filter((f): f is File => typeof f !== 'string' && f.size > 0);
+    try {
+      for (const f of files) {
+        if (f.size > 15 * 1024 * 1024) throw new Error(`${f.name} is larger than 15 MB.`);
+        await ingestImage(Buffer.from(await f.arrayBuffer()), f.name);
+      }
+      return Astro.redirect(`/admin/images?done=${files.length}`);
+    } catch (e) { error = e instanceof Error ? `Upload failed: ${e.message}` : 'Upload failed.'; }
+  }
+  if (fd.get('action') === 'delete') {
+    const id = String(fd.get('id'));
+    const row = db.prepare('SELECT widths FROM images WHERE id = ?').get(id) as { widths: string } | undefined;
+    if (row) {
+      for (const w of JSON.parse(row.widths)) fs.rmSync(path.join(UPLOAD_DIR, `${id}-${w}.webp`), { force: true });
+      db.prepare('DELETE FROM images WHERE id = ?').run(id);
+    }
+    return Astro.redirect('/admin/images?done=deleted');
+  }
+}
+
+const json = JSON.stringify(getContent());
+const images = listImages().map((i) => {
+  const w: number[] = JSON.parse(i.widths);
+  const uses = (json.match(new RegExp(`"${i.id}"`, 'g')) ?? []).length;
+  return { ...i, thumb: `/uploads/${i.id}-${w[0]}.webp`, full: `/uploads/${i.id}-${w[w.length - 1]}.webp`, uses };
+});
+const done = Astro.url.searchParams.get('done');
+---
+<App title="Image library" area="admin">
+  <div class="page__head">
+    <h1 class="page__title">Image library</h1>
+    <p class="page__lede">Upload photos here, then pick them in any section. Each upload is resized and compressed automatically (JPG, PNG or WebP, up to 15 MB).</p>
+  </div>
+  {done === 'deleted' && <p class="flash" role="status">Image deleted.</p>}
+  {done && done !== 'deleted' && <p class="flash" role="status">Uploaded {done} {done === '1' ? 'image' : 'images'}.</p>}
+  {error && <p class="flash flash--err" role="alert">{error}</p>}
+
+  <form method="post" enctype="multipart/form-data" class="panel row">
+    <input type="hidden" name="action" value="upload" />
+    <div class="f" style="flex: 1 1 16rem">
+      <label for="files">Add photos</label>
+      <input id="files" name="files" type="file" accept="image/jpeg,image/png,image/webp" multiple required />
+    </div>
+    <button class="btn btn--primary" type="submit">Upload</button>
+  </form>
+
+  <h2 class="sec">{images.length} images</h2>
+  <ul class="lib">
+    {images.map((im) => (
+      <li class="lib__item">
+        <a href={im.full} target="_blank" rel="noopener"><img src={im.thumb} alt={`Preview of ${im.id}`} loading="lazy" width="160" height="160" /></a>
+        <span class="lib__id">{im.id}</span>
+        <span class="small muted">{im.width}×{im.height} · {im.uses ? `Used ${im.uses}×` : 'Not used'}</span>
+        <form method="post">
+          <input type="hidden" name="action" value="delete" />
+          <input type="hidden" name="id" value={im.id} />
+          <button class="btn btn--danger btn--sm" type="submit" data-confirm={im.uses ? `${im.id} is used ${im.uses} time(s) on the site. Delete it anyway? Those spots will show a blank.` : `Delete ${im.id}?`}>Delete</button>
+        </form>
+      </li>
+    ))}
+  </ul>
+  <script>
+    document.querySelectorAll<HTMLButtonElement>('[data-confirm]').forEach((b) =>
+      b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm!)) e.preventDefault(); }));
+  </script>
+</App>

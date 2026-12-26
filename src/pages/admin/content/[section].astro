@@ -1,0 +1,110 @@
+---
+import App from '../../../layouts/App.astro';
+import EdNode, { type EdCtx } from '../../../components/EdNode.astro';
+import { SECTIONS, conform, finalize, protoFor } from '../../../lib/admin';
+import { getContent, setSection, resetSection } from '../../../lib/db';
+import { ingestImage, listImages } from '../../../lib/images';
+import { fill, fmtDate, fmtTime, studioNow, addDays } from '../../../lib/studio';
+import type { Content } from '../../../lib/defaults';
+
+const sec = SECTIONS.find((s) => s.key === Astro.params.section);
+if (!sec) return new Response('Not found', { status: 404 });
+const key = sec.key;
+
+let error = '';
+if (Astro.request.method === 'POST') {
+  try {
+    const fd = await Astro.request.formData();
+    if (fd.get('__reset') === '1') {
+      resetSection(key);
+      return Astro.redirect(`/admin/content/${key}?saved=reset`);
+    }
+    let raw = JSON.parse(String(fd.get('__json') ?? 'null'));
+    // Swap "__upload:uid" placeholders for freshly ingested images.
+    const uploads = new Map<string, string>();
+    for (const [name, v] of fd.entries()) {
+      if (!name.startsWith('upload:') || typeof v === 'string' || !v.size) continue;
+      if (v.size > 15 * 1024 * 1024) throw new Error(`${v.name} is larger than 15 MB.`);
+      uploads.set(name.slice(7), await ingestImage(Buffer.from(await v.arrayBuffer()), v.name));
+    }
+    raw = JSON.parse(JSON.stringify(raw), (_k, val) =>
+      typeof val === 'string' && val.startsWith('__upload:') ? uploads.get(val.slice(9)) ?? '' : val);
+    const value = finalize(key, conform(raw, protoFor(key)));
+    setSection(key, value);
+    return Astro.redirect(`/admin/content/${key}?saved=1`);
+  } catch (e) {
+    error = e instanceof Error ? e.message : 'Could not save.';
+  }
+}
+
+const c = getContent();
+const value = c[key];
+const ctx: EdCtx = {
+  images: listImages().map((i) => {
+    const w: number[] = JSON.parse(i.widths);
+    return { id: i.id, thumb: `/uploads/${i.id}-${w[0]}.webp` };
+  }),
+  programs: c.programs.items.map((p) => ({ id: p.id, name: p.name })),
+};
+const saved = Astro.url.searchParams.get('saved');
+
+// Live preview for the email and thank-you message, using sample data.
+let preview: { subject: string; body: string } | null = null;
+let thanks = '';
+if (key === 'email' || key === 'trial') {
+  const s = c.schedule.sessions[0];
+  const date = s ? (() => { let d = studioNow().date; for (let i = 0; i < 7; i++) { if (new Date(`${d}T12:00:00Z`).getUTCDay() === s.day) break; d = addDays(d, 1); } return d; })() : studioNow().date;
+  const prog = c.programs.items.find((p) => p.id === s?.program);
+  const vars = {
+    parent: 'Sarah', email: 'sarah@example.com', kids: 'Ella and Finn', studio_phone: c.studio.phone, studio_name: c.studio.name,
+    discount: String(c.pricing.siblingDiscount),
+    trials: `• Ella (5): ${prog?.name ?? 'Class'}, ${fmtDate(date)} at ${s ? fmtTime(s.start) : ''}\n• Finn (8): Juniors, ${fmtDate(date)} at 5:15 PM`,
+  };
+  preview = { subject: fill(c.email.subject, vars), body: fill(c.email.body, vars) };
+  thanks = fill(c.trial.thankYouMessage, vars);
+}
+---
+<App title={sec.label} area="admin">
+  <div class="page__head">
+    <h1 class="page__title">{sec.label}</h1>
+    <div class="page__actions"><a class="btn btn--sm" href={`/#${key === 'programs' ? 'programs' : key === 'schedule' ? 'schedule' : key === 'pricing' ? 'pricing' : key === 'coaches' ? 'coaches' : key === 'faq' ? 'faq' : key === 'trial' ? 'trial' : 'top'}`} target="_blank" rel="noopener">See it on the site</a></div>
+    <p class="page__lede">{sec.lede}</p>
+    {sec.vars && <p class="page__lede small muted">Placeholders: {sec.vars}</p>}
+  </div>
+
+  {saved === '1' && <p class="flash" role="status">Saved. The site is updated.</p>}
+  {saved === 'reset' && <p class="flash" role="status">Restored the original content for this section.</p>}
+  {error && <p class="flash flash--err" role="alert">{error}</p>}
+
+  <form method="post" enctype="multipart/form-data" class="ed" data-editor>
+    <input type="hidden" name="__json" />
+    <div data-root>
+      <EdNode k={key} path={key} value={value} proto={protoFor(key)} ctx={ctx} />
+    </div>
+
+    {preview && key === 'email' && (
+      <section class="panel" aria-labelledby="pv">
+        <h2 class="sec" id="pv">Preview (last saved version, sample family)</h2>
+        <div class="preview-mail"><p class="preview-mail__subj">{preview.subject}</p>{preview.body}</div>
+      </section>
+    )}
+    {key === 'trial' && (
+      <section class="panel" aria-labelledby="pv">
+        <h2 class="sec" id="pv">Thank-you preview (last saved version)</h2>
+        <p><strong>{c.trial.thankYouTitle}</strong></p>
+        <p>{thanks}</p>
+      </section>
+    )}
+
+    <div class="savebar">
+      <p class="savebar__note">Changes go live as soon as you save.</p>
+      <button class="btn btn--ghost btn--sm" type="submit" name="__reset" value="1" formnovalidate data-confirm="Restore the original demo content for this section? Your edits here will be lost.">Restore original</button>
+      <button class="btn btn--primary" type="submit">Save changes</button>
+    </div>
+  </form>
+  <script>
+    import '../../../scripts/editor.ts';
+    document.querySelectorAll<HTMLButtonElement>('[data-confirm]').forEach((b) =>
+      b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm!)) e.preventDefault(); }));
+  </script>
+</App>
