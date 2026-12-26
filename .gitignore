@@ -2,8 +2,12 @@
 node_modules/
 dist/
 .astro/
+.cloudflare/
+.wrangler/
 .DS_Store
 
 # Database, uploads and first-run passwords: never commit
 data/
 .env*
+.dev.vars*
+.secrets*

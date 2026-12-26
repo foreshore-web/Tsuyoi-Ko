@@ -8,16 +8,19 @@ Needs Node 22.23.4 or newer (Windows, Mac or Linux). Never copy `node_modules` b
 
 ```
 npm install
-npm run build
-npm start            # http://localhost:4321  (set PORT / HOST to change)
+npm run dev          # http://localhost:4321
 ```
 
-`npm run dev` also works for editing code.
+The app runs on Cloudflare Workers, and `npm run dev` uses the same runtime locally. The first start creates a local
+database in `.cloudflare/state` with demo families, and prints made-up logins to the console. To choose the passwords
+yourself, create `.dev.vars` before the first start:
 
-On first run the server creates `data/` with the database, imports the photos in `assets/`, adds demo
-families, and writes generated logins to `data/FIRST_RUN_LOGINS.txt` (also printed to the console).
-`data/` is not in git, so each computer starts with its own demo data. To move real data, stop the server and copy the whole `data/` folder.
-Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `STAFF_PASSWORD` before the first run to choose them yourself.
+```
+ADMIN_PASSWORD=...
+STAFF_PASSWORD=...
+```
+
+To start over with fresh demo data, stop the server and delete `.cloudflare/state`.
 
 - Public site: `/`
 - Staff login: `/login` (linked in the footer)
@@ -30,7 +33,18 @@ The rules live in `src/lib/access.ts`; `npm test` checks them.
 
 ## Deploying
 
-Build with your domain allowed, for example `ALLOWED_HOSTS=tsuyoiko.ca,www.tsuyoiko.ca npm run build`,
-and keep `data/` on persistent disk. Back up `data/tsuyoi.db` and `data/uploads/`.
+Put `ADMIN_PASSWORD` and `STAFF_PASSWORD` in a file named `.secrets` (git ignores it), then:
+
+```
+npx cf auth login
+npm run deploy -- --secrets-file .secrets
+```
+
+The passwords are only read when the database is first created. After that, change them in Staff logins.
+
+## How it fits together
+
+The whole app runs inside one Durable Object (`src/worker.ts`) that holds the SQLite database, including uploaded photos.
+Starting photos are ready-made files in `public/uploads`; `assets/` holds their originals and is not used by the app.
 Confirmation emails are logged in Admin → Email log; connect a mail provider in `createBooking`
 (`src/lib/studio.ts`) to send them for real.

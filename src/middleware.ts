@@ -1,10 +1,8 @@
 import { defineMiddleware } from 'astro:middleware';
-import { ensureSeeded } from './lib/seed';
 import { currentUser } from './lib/auth';
 import { canOpen } from './lib/access';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
-  await ensureSeeded();
   const user = currentUser(ctx.cookies);
   ctx.locals.user = user;
   const p = ctx.url.pathname;

@@ -1,8 +1,6 @@
 ---
-import fs from 'node:fs';
-import path from 'node:path';
 import App from '../../layouts/App.astro';
-import { db, getContent, UPLOAD_DIR } from '../../lib/db';
+import { db, getContent } from '../../lib/db';
 import { ingestImage, listImages } from '../../lib/images';
 
 let error = '';
@@ -13,7 +11,7 @@ if (Astro.request.method === 'POST') {
     try {
       for (const f of files) {
         if (f.size > 15 * 1024 * 1024) throw new Error(`${f.name} is larger than 15 MB.`);
-        await ingestImage(Buffer.from(await f.arrayBuffer()), f.name);
+        await ingestImage(f);
       }
       return Astro.redirect(`/admin/images?done=${files.length}`);
     } catch (e) { error = e instanceof Error ? `Upload failed: ${e.message}` : 'Upload failed.'; }
@@ -22,7 +20,7 @@ if (Astro.request.method === 'POST') {
     const id = String(fd.get('id'));
     const row = db.prepare('SELECT widths FROM images WHERE id = ?').get(id) as { widths: string } | undefined;
     if (row) {
-      for (const w of JSON.parse(row.widths)) fs.rmSync(path.join(UPLOAD_DIR, `${id}-${w}.webp`), { force: true });
+      for (const w of JSON.parse(row.widths)) db.prepare('DELETE FROM image_files WHERE name = ?').run(`${id}-${w}.webp`);
       db.prepare('DELETE FROM images WHERE id = ?').run(id);
     }
     return Astro.redirect('/admin/images?done=deleted');

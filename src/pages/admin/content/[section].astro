@@ -25,7 +25,7 @@ if (Astro.request.method === 'POST') {
     for (const [name, v] of fd.entries()) {
       if (!name.startsWith('upload:') || typeof v === 'string' || !v.size) continue;
       if (v.size > 15 * 1024 * 1024) throw new Error(`${v.name} is larger than 15 MB.`);
-      uploads.set(name.slice(7), await ingestImage(Buffer.from(await v.arrayBuffer()), v.name));
+      uploads.set(name.slice(7), await ingestImage(v));
     }
     raw = JSON.parse(JSON.stringify(raw), (_k, val) =>
       typeof val === 'string' && val.startsWith('__upload:') ? uploads.get(val.slice(9)) ?? '' : val);
