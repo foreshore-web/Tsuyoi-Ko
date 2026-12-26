@@ -64,7 +64,7 @@ if (key === 'email' || key === 'trial') {
   thanks = fill(c.trial.thankYouMessage, vars);
 }
 ---
-<App title={sec.label} area="admin">
+<App title={sec.label}>
   <div class="page__head">
     <h1 class="page__title">{sec.label}</h1>
     <div class="page__actions"><a class="btn btn--sm" href={`/#${key === 'programs' ? 'programs' : key === 'schedule' ? 'schedule' : key === 'pricing' ? 'pricing' : key === 'coaches' ? 'coaches' : key === 'faq' ? 'faq' : key === 'trial' ? 'trial' : 'top'}`} target="_blank" rel="noopener">See it on the site</a></div>

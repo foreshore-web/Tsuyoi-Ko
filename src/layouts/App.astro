@@ -2,17 +2,19 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '../styles/app.css';
 import { SECTIONS } from '../lib/admin';
+import { canOpen } from '../lib/access';
 
-interface Props { title: string; area: 'admin' | 'schedule'; current?: string }
-const { title, area, current = Astro.url.pathname } = Astro.props;
+interface Props { title: string; current?: string }
+const { title, current = Astro.url.pathname } = Astro.props;
 const user = Astro.locals.user!;
-const isAdmin = user.role === 'admin';
+const role = user.is_super ? 'Super admin' : user.role === 'admin' ? 'Admin' : 'Staff';
 
-const adminNav: { group: string; links: [string, string][] }[] = [
-  { group: 'Studio', links: [['/admin', 'Overview'], ['/schedule', 'Class schedule'], ['/admin/families', 'Families & students'], ['/admin/staff', 'Staff logins'], ['/admin/emails', 'Email log']] },
-  { group: 'Website', links: SECTIONS.filter((s) => s.key !== 'email').map((s) => [`/admin/content/${s.key}`, s.label] as [string, string]).concat([['/admin/images', 'Image library']]) },
-  { group: 'Messages', links: [['/admin/content/email', 'Confirmation email']] },
-];
+const only = (links: [string, string][]) => links.filter(([href]) => ['/admin', '/schedule'].includes(href) || canOpen(user, href.split('/').pop()!));
+const nav = [
+  { group: 'Studio', links: only([['/admin', 'Overview'], ['/schedule', 'Class schedule'], ['/admin/families', 'Families & students'], ['/admin/staff', 'Staff logins'], ['/admin/emails', 'Email log']]) },
+  { group: 'Website', links: only([...SECTIONS.filter((s) => s.key !== 'email').map((s) => [`/admin/content/${s.key}`, s.label] as [string, string]), ['/admin/images', 'Image library']]) },
+  { group: 'Messages', links: only([['/admin/content/email', 'Confirmation email']]) },
+].filter((g) => g.links.length);
 const isCurrent = (href: string) => (href === '/admin' ? current === '/admin' : current === href || current.startsWith(`${href}/`));
 ---
 <!doctype html>
@@ -20,32 +22,32 @@ const isCurrent = (href: string) => (href === '/admin' ? current === '/admin' : 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>{title} · Tsuyoi Ko {area === 'admin' ? 'Admin' : 'Staff'}</title>
+    <title>{title} · Tsuyoi Ko {role}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline>document.documentElement.classList.add('js');</script>
+    <script is:inline>{const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t;}</script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <div class:list={['shell', { 'shell--side': area === 'admin' }]}>
+    <div class="shell shell--side">
       <header class="top">
-        <a class="top__mark" href={area === 'admin' ? '/admin' : '/schedule'}><span class="top__box" aria-hidden="true"></span>Tsuyoi Ko</a>
-        <span class="top__area">{area === 'admin' ? 'Admin' : 'Staff'}</span>
+        <a class="top__mark" href="/admin"><span class="top__box" aria-hidden="true"></span>Tsuyoi Ko</a>
+        <span class="top__area">{role}</span>
         <span class="top__spacer"></span>
-        {area === 'schedule' && isAdmin && <a class="btn btn--ghost btn--sm" href="/admin">Admin</a>}
+        <button class="theme" type="button" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch between light and dark theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
         <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">View site</a>
         <span class="top__user">{user.name}</span>
         <form method="post" action="/logout"><button class="btn btn--sm" type="submit">Log out</button></form>
       </header>
-      {area === 'admin' && (
         <aside class="side">
           <button class="side__toggle" type="button" aria-expanded="false" aria-controls="admin-nav" data-side-toggle>
-            <span>Sections: {adminNav.flatMap((g) => g.links).find(([h]) => isCurrent(h))?.[1] ?? 'Menu'}</span>
+            <span>Sections: {nav.flatMap((g) => g.links).find(([h]) => isCurrent(h))?.[1] ?? 'Menu'}</span>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>
           </button>
-          <nav aria-label="Admin" id="admin-nav" data-collapsed>
-            {adminNav.map((g) => (
+          <nav aria-label="Back office" id="admin-nav" data-collapsed>
+            {nav.map((g) => (
               <>
                 <p class="side__group">{g.group}</p>
                 <ul>{g.links.map(([href, label]) => <li><a href={href} aria-current={isCurrent(href) ? 'page' : undefined}>{label}</a></li>)}</ul>
@@ -53,12 +55,16 @@ const isCurrent = (href: string) => (href === '/admin' ? current === '/admin' : 
             ))}
           </nav>
         </aside>
-      )}
       <main class="page" id="main">
         <slot />
       </main>
     </div>
     <script>
+      document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const now = root.dataset.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        localStorage.setItem('theme', (root.dataset.theme = now === 'light' ? 'dark' : 'light'));
+      });
       const t = document.querySelector<HTMLButtonElement>('[data-side-toggle]');
       const nav = document.getElementById('admin-nav');
       t?.addEventListener('click', () => {

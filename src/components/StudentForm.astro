@@ -1,0 +1,45 @@
+---
+import type { Content } from '../lib/defaults';
+import { DAY_NAMES, fmtTime } from '../lib/format';
+
+export interface Student { id: number; first_name: string; age: number; program_id: string; status: string; belt: string; notes: string; coach_id: number | null; archived: number }
+/** Leave `s` out for the "add a student" form. */
+interface Props { s?: Student; enrolled?: Set<string>; c: Content; coaches: { id: number; name: string }[]; canDelete?: boolean }
+const { s, enrolled = new Set<string>(), c, coaches, canDelete = false } = Astro.props;
+const id = `s${s?.id ?? 'new'}`;
+const programs = c.programs.items;
+const byId = Object.fromEntries(programs.map((p) => [p.id, p]));
+const sessions = c.schedule.sessions.filter((x) => byId[x.program]).sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.start.localeCompare(b.start));
+const belts = [...new Set([...c.belts.items.map((b) => b.name), s?.belt ?? 'White'])];
+const status = s?.status ?? 'active';
+---
+<form method="post" class="panel stack" data-kid-form>
+  <input type="hidden" name="student_id" value={s?.id ?? 0} />
+  <div class="grid3">
+    <div class="f"><label for={`${id}-n`}>First name</label><input id={`${id}-n`} name="first_name" value={s?.first_name} required autocomplete="off" /></div>
+    <div class="f"><label for={`${id}-a`}>Age</label><input id={`${id}-a`} name="age" type="number" min="3" max="18" value={s?.age} required data-age /></div>
+    <div class="f"><label for={`${id}-p`}>Class</label>
+      <select id={`${id}-p`} name="program" data-program aria-describedby={`${id}-ph`}>{programs.map((p) => <option value={p.id} data-min={p.minAge} data-max={p.maxAge} selected={p.id === s?.program_id}>{p.name}</option>)}</select>
+      <p class="f__hint" id={`${id}-ph`} data-age-hint role="status"></p></div>
+    <div class="f"><label for={`${id}-st`}>Status</label>
+      <select id={`${id}-st`} name="status">{[['trial', 'Trial'], ['active', 'Enrolled (billed)'], ['inactive', 'Inactive']].map(([v, l]) => <option value={v} selected={v === status}>{l}</option>)}</select></div>
+    <div class="f"><label for={`${id}-b`}>Belt</label>
+      <select id={`${id}-b`} name="belt">{belts.map((b) => <option selected={b === s?.belt}>{b}</option>)}</select></div>
+    <div class="f"><label for={`${id}-c`}>Coach</label>
+      <select id={`${id}-c`} name="coach_id"><option value="">Not assigned</option>{coaches.map((u) => <option value={u.id} selected={u.id === s?.coach_id}>{u.name}</option>)}</select></div>
+  </div>
+  <fieldset class="f">
+    <legend class="f__label">Regular classes</legend>
+    <div class="row">
+      {sessions.map((x) => (
+        <label class="check small" data-min={byId[x.program].minAge} data-max={byId[x.program].maxAge}><input type="checkbox" name="sessions" value={x.id} checked={enrolled.has(x.id)} /> {DAY_NAMES[x.day].slice(0, 3)} {fmtTime(x.start)} {byId[x.program].name}</label>
+      ))}
+    </div>
+  </fieldset>
+  <div class="f"><label for={`${id}-no`}>Notes (allergies, needs, goals)</label><textarea id={`${id}-no`} name="notes" rows="2">{s?.notes}</textarea></div>
+  <div class="row">
+    <button class="btn btn--primary btn--sm" type="submit" name="action" value="student">{s ? `Save ${s.first_name}` : 'Add student'}</button>
+    {s && <button class="btn btn--sm" type="submit" name="action" value="archive-student" formnovalidate data-confirm={`Archive ${s.first_name}? They leave class lists and billing. You can restore them later.`}>Archive</button>}
+    {s && canDelete && <button class="btn btn--danger btn--sm" type="submit" name="action" value="delete-student" formnovalidate data-confirm={`Delete ${s.first_name} and their trial bookings? This can't be undone.`}>Delete</button>}
+  </div>
+</form>

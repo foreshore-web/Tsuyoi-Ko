@@ -22,7 +22,11 @@ Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `STAFF_PASSWORD` before the first run to
 - Public site: `/`
 - Staff login: `/login` (linked in the footer)
 - Class schedule for staff: `/schedule`
-- Admin: `/admin` (not linked anywhere on the public site)
+- Back office: `/admin` (not linked anywhere on the public site)
+
+Logins have three levels, set in Staff logins: **super admin** (the developer, edits everything), **admin** (runs the
+studio, cannot change the rest of the website) and **staff** (overview and class schedule, plus whatever an admin ticks).
+The rules live in `src/lib/access.ts`; `npm test` checks them.
 
 ## Deploying
 

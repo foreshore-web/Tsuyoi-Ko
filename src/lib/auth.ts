@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { db } from './db';
 
-export interface User { id: number; email: string; name: string; role: 'admin' | 'staff'; can_see_payments: number; active: number }
+export interface User { id: number; email: string; name: string; role: 'admin' | 'staff'; can_see_payments: number; active: number; is_super: number; sections: string }
 
 const COOKIE = 'tk_session';
 const DAY = 86_400_000;
@@ -52,7 +52,7 @@ export function login(email: string, password: string, cookies: AstroCookies, se
 export function currentUser(cookies: AstroCookies): User | null {
   const token = cookies.get(COOKIE)?.value;
   if (!token) return null;
-  const row = db.prepare(`SELECT u.id, u.email, u.name, u.role, u.can_see_payments, u.active FROM auth_sessions s
+  const row = db.prepare(`SELECT u.id, u.email, u.name, u.role, u.can_see_payments, u.active, u.is_super, u.sections FROM auth_sessions s
     JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ? AND u.active = 1`).get(token, Date.now()) as User | undefined;
   return row ?? null;
 }

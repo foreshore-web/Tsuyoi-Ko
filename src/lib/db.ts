@@ -43,6 +43,22 @@ CREATE TABLE IF NOT EXISTS email_log (
   subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'logged', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 `);
 
+/* ---------- Columns added after the first release ---------- */
+
+function addColumn(table: string, name: string, def: string) {
+  if ((db.pragma(`table_info(${table})`) as { name: string }[]).some((c) => c.name === name)) return false;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
+  return true;
+}
+db.transaction(() => {
+  // Every admin from before the admin / super admin split keeps full access.
+  if (addColumn('users', 'is_super', 'INTEGER NOT NULL DEFAULT 0')) db.exec("UPDATE users SET is_super = 1 WHERE role = 'admin'");
+  addColumn('users', 'sections', "TEXT NOT NULL DEFAULT ''");
+  addColumn('students', 'coach_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  addColumn('students', 'archived', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('families', 'archived', 'INTEGER NOT NULL DEFAULT 0');
+})();
+
 /* ---------- Content ---------- */
 
 export type SectionKey = keyof Content;

@@ -182,6 +182,8 @@ export const defaultContent = {
     accessibility: 'We aim for WCAG 2.2 AA. If anything here is hard to use, call or email and we’ll fix it.',
     demo: 'Tsuyoi Ko is a fictional studio built as a design demo. Names, class times, prices, the address and phone number are invented, and the photos are illustrative.',
     credit: 'Design by Ankit Luthra',
+    creditName: 'Ankit Luthra',
+    creditUrl: '',
     copyright: '© {year} Tsuyoi Ko Taekwondo. All rights reserved.',
     staffLogin: 'Staff login',
   },

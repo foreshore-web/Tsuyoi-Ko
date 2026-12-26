@@ -1,8 +1,10 @@
 import { db, getContent } from './db';
 import type { Content, Session } from './defaults';
+import { DAY_NAMES, fmtTime } from './format';
+
+export { DAY_NAMES, fmtTime };
 
 export const TZ = 'America/Halifax';
-export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Current date/time in Antigonish. */
 export function studioNow(at = new Date()) {
@@ -15,10 +17,6 @@ export function studioNow(at = new Date()) {
 }
 
 export const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-export const fmtTime = (t: string) => {
-  const [h, m] = t.split(':').map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
-};
 
 /** Calendar math on plain YYYY-MM-DD strings (UTC noon avoids DST edges). */
 export function addDays(date: string, n: number) {
@@ -47,7 +45,7 @@ export function nextOccurrence(s: Session, now = studioNow()) {
 export type PayState = 'paid' | 'due' | 'overdue' | 'trial' | 'none';
 
 export function familyFee(familyId: number, c: Content = getContent()) {
-  const kids = db.prepare("SELECT program_id FROM students WHERE family_id = ? AND status = 'active'").all(familyId) as { program_id: string }[];
+  const kids = db.prepare("SELECT s.program_id FROM students s JOIN families f ON f.id = s.family_id WHERE f.id = ? AND s.status = 'active' AND s.archived = 0 AND f.archived = 0").all(familyId) as { program_id: string }[];
   const fees = kids.map((k) => c.programs.items.find((p) => p.id === k.program_id)?.monthlyFee ?? 0).sort((a, b) => b - a);
   const discount = c.pricing.siblingDiscount / 100;
   return Math.round(fees.reduce((sum, f, i) => sum + (i === 0 ? f : f * (1 - discount)), 0) * 100);
@@ -61,7 +59,7 @@ export function payStatus(familyId: number, c: Content = getContent()) {
   const last = db.prepare('SELECT paid_on, period FROM payments WHERE family_id = ? ORDER BY paid_on DESC LIMIT 1').get(familyId) as { paid_on: string; period: string } | undefined;
   let state: PayState;
   if (due === 0) {
-    const anyTrial = db.prepare("SELECT 1 FROM students WHERE family_id = ? AND status = 'trial'").get(familyId);
+    const anyTrial = db.prepare("SELECT 1 FROM students WHERE family_id = ? AND status = 'trial' AND archived = 0").get(familyId);
     state = anyTrial ? 'trial' : 'none';
   } else if (paid >= due) state = 'paid';
   else state = Number(now.date.slice(8, 10)) > 7 ? 'overdue' : 'due';
@@ -138,17 +136,17 @@ export function createBooking(b: BookingInput, c: Content = getContent()) {
 
 export interface RosterRow {
   student_id: number; first_name: string; age: number; belt: string; status: string; student_notes: string;
-  family_id: number; parent_name: string; email: string; phone: string; family_notes: string; kind: 'enrolled' | 'trial';
+  family_id: number; parent_name: string; email: string; phone: string; family_notes: string; coach_id: number | null; coach: string | null; kind: 'enrolled' | 'trial';
 }
 
 export function roster(sessionId: string, date: string): RosterRow[] {
   const enrolled = db.prepare(`SELECT s.id student_id, s.first_name, s.age, s.belt, s.status, s.notes student_notes,
-      f.id family_id, f.parent_name, f.email, f.phone, f.notes family_notes, 'enrolled' kind
-    FROM enrollments e JOIN students s ON s.id = e.student_id JOIN families f ON f.id = s.family_id
-    WHERE e.session_id = ? AND s.status = 'active'`).all(sessionId) as RosterRow[];
+      f.id family_id, f.parent_name, f.email, f.phone, f.notes family_notes, s.coach_id, u.name coach, 'enrolled' kind
+    FROM enrollments e JOIN students s ON s.id = e.student_id JOIN families f ON f.id = s.family_id LEFT JOIN users u ON u.id = s.coach_id
+    WHERE e.session_id = ? AND s.status = 'active' AND s.archived = 0 AND f.archived = 0`).all(sessionId) as RosterRow[];
   const trials = db.prepare(`SELECT s.id student_id, s.first_name, s.age, s.belt, s.status, s.notes student_notes,
-      f.id family_id, f.parent_name, f.email, f.phone, f.notes family_notes, 'trial' kind
-    FROM trials t JOIN students s ON s.id = t.student_id JOIN families f ON f.id = s.family_id
-    WHERE t.session_id = ? AND t.date = ?`).all(sessionId, date) as RosterRow[];
+      f.id family_id, f.parent_name, f.email, f.phone, f.notes family_notes, s.coach_id, u.name coach, 'trial' kind
+    FROM trials t JOIN students s ON s.id = t.student_id JOIN families f ON f.id = s.family_id LEFT JOIN users u ON u.id = s.coach_id
+    WHERE t.session_id = ? AND t.date = ? AND s.archived = 0 AND f.archived = 0`).all(sessionId, date) as RosterRow[];
   return [...enrolled, ...trials].sort((a, b) => a.first_name.localeCompare(b.first_name));
 }

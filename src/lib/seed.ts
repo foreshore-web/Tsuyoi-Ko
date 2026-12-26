@@ -40,13 +40,13 @@ async function seed() {
     const adminEmail = (process.env.ADMIN_EMAIL ?? 'admin@tsuyoiko.example').toLowerCase();
     const adminPw = process.env.ADMIN_PASSWORD ?? crypto.randomBytes(6).toString('base64url');
     const staffPw = process.env.STAFF_PASSWORD ?? crypto.randomBytes(6).toString('base64url');
-    const ins = db.prepare('INSERT INTO users (email, name, password_hash, role, can_see_payments) VALUES (?, ?, ?, ?, ?)');
-    ins.run(adminEmail, 'Studio Admin', hashPassword(adminPw), 'admin', 1);
-    ins.run('liam@tsuyoiko.example', 'Coach Liam MacIsaac', hashPassword(staffPw), 'staff', 0);
-    ins.run('priya@tsuyoiko.example', 'Coach Priya Raman', hashPassword(staffPw), 'staff', 1);
+    const ins = db.prepare('INSERT INTO users (email, name, password_hash, role, can_see_payments, is_super) VALUES (?, ?, ?, ?, ?, ?)');
+    ins.run(adminEmail, 'Studio Admin', hashPassword(adminPw), 'admin', 1, 1);
+    ins.run('liam@tsuyoiko.example', 'Coach Liam MacIsaac', hashPassword(staffPw), 'staff', 0, 0);
+    ins.run('priya@tsuyoiko.example', 'Coach Priya Raman', hashPassword(staffPw), 'staff', 1, 0);
     const note = [
       'Tsuyoi Ko first-run logins (change these in /admin → Staff).',
-      `Admin: ${adminEmail} / ${adminPw}`,
+      `Super admin: ${adminEmail} / ${adminPw}`,
       `Staff (no payment access): liam@tsuyoiko.example / ${staffPw}`,
       `Staff (can see payments): priya@tsuyoiko.example / ${staffPw}`,
       '',
@@ -113,6 +113,8 @@ function seedDemoStudents() {
       if (f.pay === 'paid' && cents) ins.run(fid, cents, period, `${period}-02`, 'e-transfer', 'Demo payment');
       if (f.pay === 'partial' && cents) ins.run(fid, Math.round(cents / 2), period, `${period}-03`, 'cash', 'Demo: half paid');
     }
+    db.exec(`UPDATE students SET coach_id = (SELECT id FROM users WHERE email =
+      CASE program_id WHEN 'tigers' THEN 'priya@tsuyoiko.example' ELSE 'liam@tsuyoiko.example' END)`);
   });
   tx();
 }

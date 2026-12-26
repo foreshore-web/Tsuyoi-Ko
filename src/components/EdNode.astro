@@ -1,5 +1,7 @@
 ---
-import { labelFor, hintFor, isImageKey, isLongText } from '../lib/admin';
+import EdItem from './EdItem.astro';
+import { labelFor, hintFor, isImageKey, isLongText, GROUPS } from '../lib/admin';
+import { DAY_NAMES } from '../lib/format';
 
 export interface EdCtx { images: { id: string; thumb: string }[]; programs: { id: string; name: string }[] }
 interface Props { k: string; path: string; value: unknown; proto: unknown; ctx: EdCtx; item?: boolean; depth?: number }
@@ -9,7 +11,6 @@ const fid = `f-${path.replace(/[^a-zA-Z0-9_]+/g, '-')}`;
 const label = labelFor(k, path);
 const hint = hintFor(path);
 const keyAttr = item ? undefined : k;
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function blank(p: unknown): unknown {
   if (typeof p === 'string') return '';
@@ -19,11 +20,11 @@ function blank(p: unknown): unknown {
   if (p && typeof p === 'object') return Object.fromEntries(Object.entries(p).map(([kk, v]) => [kk, kk === 'day' ? 1 : blank(v)]));
   return '';
 }
-const itemTitle = (v: any) => (v && typeof v === 'object' ? v.name ?? v.word ?? v.q ?? v.days ?? (v.start ? `${DAYS[v.day] ?? ''} ${v.start}` : '') : '');
 
 const kind = Array.isArray(proto) ? 'arr' : proto && typeof proto === 'object' ? 'obj' : typeof proto;
 const str = typeof value === 'string' ? value : '';
 const imgThumb = (id: string) => ctx.images.find((i) => i.id === id)?.thumb ?? '';
+const groups = depth === 0 && !path.includes('.') ? GROUPS[path] ?? [] : [];
 const itemProto = Array.isArray(proto) ? proto[0] : undefined;
 const itemIsLeaf = itemProto !== undefined && (typeof itemProto !== 'object' || itemProto === null);
 const ph = `__i${depth}__`;
@@ -33,9 +34,19 @@ const describedBy = hint ? `${fid}-hint` : undefined;
 {kind === 'obj' ? (
   <div class="ed-obj" data-node="obj" data-key={keyAttr}>
     {!item && depth > 0 && <p class="ed-group__title">{label}</p>}
-    {Object.entries(proto as object).map(([ck, cp]) => (
-      <Astro.self k={ck} path={`${path}.${ck}`} value={(value as any)?.[ck]} proto={cp} ctx={ctx} depth={depth} />
-    ))}
+    {Object.entries(proto as object).map(([ck, cp]) => {
+      const group = groups.find(([, keys]) => keys.includes(ck));
+      if (!group) return <Astro.self k={ck} path={`${path}.${ck}`} value={(value as any)?.[ck]} proto={cp} ctx={ctx} depth={depth} />;
+      if (group[1][0] !== ck) return null; // already rendered in its group's card
+      return (
+        <details class="ed-item">
+          <summary class="ed-sum">{group[0]}</summary>
+          <div class="ed-obj">
+            {group[1].map((gk) => <Astro.self k={gk} path={`${path}.${gk}`} value={(value as any)?.[gk]} proto={(proto as any)[gk]} ctx={ctx} depth={depth} />)}
+          </div>
+        </details>
+      );
+    })}
   </div>
 ) : kind === 'arr' ? (
   <div class="ed-arr" data-node="arr" data-key={keyAttr} data-depth={depth}>
@@ -43,30 +54,10 @@ const describedBy = hint ? `${fid}-hint` : undefined;
       <p class="ed-arr__title" id={`${fid}-title`}>{label}</p>
       <button type="button" class="btn btn--sm" data-add>+ Add</button>
     </div>
-    <div class="ed-items" data-items role="list" aria-labelledby={`${fid}-title`}>
-      {((value as unknown[]) ?? []).map((v, i) => (
-        <div class:list={['ed-item', { 'ed-item--str': itemIsLeaf }]} data-item role="listitem">
-          <div class="ed-item__bar">
-            <span class="ed-item__label">{itemTitle(v)}</span>
-            <button type="button" class="icon-btn" data-move="-1" aria-label="Move up"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
-            <button type="button" class="icon-btn" data-move="1" aria-label="Move down"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
-            <button type="button" class="icon-btn" data-remove aria-label="Remove"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
-          </div>
-          <Astro.self k={itemIsLeaf ? `${k}Item` : k} path={`${path}.${i}`} value={v} proto={itemProto} ctx={ctx} item depth={depth + 1} />
-        </div>
-      ))}
+    <div class="ed-items" data-items role={itemIsLeaf ? 'list' : 'group'} aria-labelledby={`${fid}-title`}>
+      {((value as unknown[]) ?? []).map((v, i) => <EdItem k={k} path={`${path}.${i}`} value={v} proto={itemProto} ctx={ctx} depth={depth} />)}
     </div>
-    <template data-proto>
-      <div class:list={['ed-item', { 'ed-item--str': itemIsLeaf }]} data-item role="listitem">
-        <div class="ed-item__bar">
-          <span class="ed-item__label">New</span>
-          <button type="button" class="icon-btn" data-move="-1" aria-label="Move up"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
-          <button type="button" class="icon-btn" data-move="1" aria-label="Move down"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
-          <button type="button" class="icon-btn" data-remove aria-label="Remove"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
-        </div>
-        <Astro.self k={itemIsLeaf ? `${k}Item` : k} path={`${path}.${ph}`} value={blank(itemProto)} proto={itemProto} ctx={ctx} item depth={depth + 1} />
-      </div>
-    </template>
+    <template data-proto><EdItem k={k} path={`${path}.${ph}`} value={blank(itemProto)} proto={itemProto} ctx={ctx} depth={depth} open /></template>
   </div>
 ) : kind === 'boolean' ? (
   <label class="check"><input type="checkbox" data-node="bool" data-key={keyAttr} checked={value === true} /> {label}</label>
@@ -75,7 +66,7 @@ const describedBy = hint ? `${fid}-hint` : undefined;
     <label for={fid} class:list={{ 'sr-only': item }}>{label}</label>
     {k === 'day' ? (
       <select id={fid} data-node="num" data-key={keyAttr}>
-        {[1, 2, 3, 4, 5, 6, 0].map((d) => <option value={d} selected={value === d}>{DAYS[d]}</option>)}
+        {[1, 2, 3, 4, 5, 6, 0].map((d) => <option value={d} selected={value === d}>{DAY_NAMES[d]}</option>)}
       </select>
     ) : (
       <input id={fid} type="number" step="any" inputmode="decimal" data-node="num" data-key={keyAttr} value={String(value ?? '')} aria-describedby={describedBy} />

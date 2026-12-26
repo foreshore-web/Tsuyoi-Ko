@@ -5,7 +5,7 @@ import { login, loginBlocked } from '../lib/auth';
 
 const nextRaw = Astro.url.searchParams.get('next') ?? '';
 const safeNext = /^\/(?!\/)[\w\-/]*$/.test(nextRaw) ? nextRaw : '';
-const home = (role: string) => safeNext && (role === 'admin' || !safeNext.startsWith('/admin')) ? safeNext : role === 'admin' ? '/admin' : '/schedule';
+const home = (role: string) => safeNext || (role === 'admin' ? '/admin' : '/schedule');
 
 if (Astro.locals.user) return Astro.redirect(home(Astro.locals.user.role));
 
@@ -28,10 +28,11 @@ if (Astro.request.method === 'POST') {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Staff login · Tsuyoi Ko</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>{const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t;}</script>
   </head>
   <body>
     <main class="login" id="main">

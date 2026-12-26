@@ -34,14 +34,32 @@ const LABELS: Record<string, string> = {
   program: 'Class', day: 'Day', start: 'Starts', end: 'Ends', id: 'ID', ages: 'Ages (shown)', length: 'Length',
   image: 'Photo', word: 'Word', line: 'Line', rank: 'Rank & role', blurb: 'Description', price: 'Price (shown)',
   street: 'Street', town: 'Town', postal: 'Postal code', parking: 'Parking note', days: 'Days', hours: 'Hours',
-  privacy: 'Privacy', accessibility: 'Accessibility', demo: 'Demo notice', credit: 'Credit', copyright: 'Copyright',
+  privacy: 'Privacy', accessibility: 'Accessibility', demo: 'Demo notice', credit: 'Credit', creditName: 'Linked part of the credit', creditUrl: 'Credit link (web address)', copyright: 'Copyright',
 };
 
 const HINTS: Record<string, string> = {
   'programs.items.id': 'Short code used to link students and class times. Leave blank on a new class to generate one. Changing it unlinks existing students.',
   'schedule.sessions.id': 'Leave blank to generate. Changing it unlinks enrolments.',
   'pricing.siblingDiscount': 'Applied to every kid after the first in a family.',
+  'footer.creditName': 'Must match words in the credit. Those words become the link.',
+  'footer.creditUrl': 'For example https://example.com. Leave blank for no link.',
   'hero.nextFallback': 'Shown when scripts are off. Normally replaced by the live “next class” line.',
+};
+
+/** Top-level fields folded into one card. Fields not listed stay where they are. */
+export const GROUPS: Partial<Record<string, [string, string[]][]>> = {
+  programs: [['Heading and intro', ['heading', 'lede', 'linkLabel']]],
+  schedule: [['Heading and intro', ['heading', 'lede', 'restDay']]],
+  pricing: [['Heading and intro', ['heading', 'lede', 'demoNote']], ['Notes under the plans', ['notes']]],
+  belts: [['Heading and intro', ['heading', 'lede']]],
+  coaches: [['Heading and intro', ['heading', 'lede', 'demoNote']], ['Oath', ['oathIntro', 'oath']]],
+  trial: [
+    ['Heading and photo', ['heading', 'lede', 'image', 'alt']],
+    ['Parent fields', ['labelParent', 'labelEmail', 'labelPhone', 'labelNotes', 'notesPlaceholder']],
+    ['Kid fields', ['kidsHeading', 'labelChild', 'labelAge', 'labelProgram', 'labelSession', 'programHint', 'addKid', 'removeKid', 'siblingNote']],
+    ['Send button and privacy note', ['submit', 'privacy']],
+    ['Thank-you message', ['thankYouTitle', 'thankYouMessage', 'againLabel']],
+  ],
 };
 
 const PATH_LABELS: Record<string, string> = {
@@ -104,6 +122,7 @@ export function finalize(key: keyof Content, v: any) {
       s.id = id;
     }
   }
+  if (key === 'footer' && v.creditUrl && !/^https?:\/\//i.test(v.creditUrl)) v.creditUrl = `https://${v.creditUrl}`;
   if (key === 'pricing') v.siblingDiscount = Math.min(100, Math.max(0, v.siblingDiscount));
   return v;
 }

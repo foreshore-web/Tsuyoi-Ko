@@ -1,38 +1,52 @@
 ---
 import App from '../../layouts/App.astro';
 import { db } from '../../lib/db';
-import { hashPassword } from '../../lib/auth';
+import { hashPassword, type User } from '../../lib/auth';
+import { GRANTABLE } from '../../lib/access';
+import { SECTIONS } from '../../lib/admin';
 
 const me = Astro.locals.user!;
+const isSuper = me.is_super === 1;
 let error = '';
-type U = { id: number; email: string; name: string; role: 'admin' | 'staff'; can_see_payments: number; active: number };
-const adminCount = () => (db.prepare("SELECT COUNT(*) n FROM users WHERE role = 'admin' AND active = 1").get() as { n: number }).n;
+const superCount = () => db.prepare('SELECT COUNT(*) FROM users WHERE is_super = 1 AND active = 1').pluck().get() as number;
+const AREAS = GRANTABLE.map((k) => [k, { families: 'Families & students', emails: 'Email log' }[k] ?? SECTIONS.find((s) => s.key === k)!.label]);
+const LEVELS = [['staff', 'Staff'], ['admin', 'Admin'], ...(isSuper ? [['super', 'Super admin']] : [])];
+const levelOf = (u: User) => (u.is_super ? 'super' : u.role);
 
 if (Astro.request.method === 'POST') {
   const fd = await Astro.request.formData();
   const s = (k: string) => String(fd.get(k) ?? '').trim();
-  const role = s('role') === 'admin' ? 'admin' : 'staff';
+  const makeSuper = isSuper && s('level') === 'super' ? 1 : 0;
+  const role = makeSuper || s('level') === 'admin' ? 'admin' : 'staff';
   const pay = role === 'admin' || fd.get('can_see_payments') === 'on' ? 1 : 0;
+  const sections = role === 'admin' ? '' : GRANTABLE.filter((k) => fd.getAll('sections').includes(k)).join(',');
   const pw = s('password');
   if (fd.get('action') === 'add') {
     if (!s('name') || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s('email'))) error = 'Add a name and a valid email.';
     else if (pw.length < 10) error = 'Passwords need at least 10 characters.';
     else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(s('email').toLowerCase())) error = 'Someone already uses that email.';
     else {
-      db.prepare('INSERT INTO users (email, name, password_hash, role, can_see_payments) VALUES (?, ?, ?, ?, ?)').run(s('email').toLowerCase(), s('name'), hashPassword(pw), role, pay);
+      db.prepare('INSERT INTO users (email, name, password_hash, role, can_see_payments, is_super, sections) VALUES (?, ?, ?, ?, ?, ?, ?)').run(s('email').toLowerCase(), s('name'), hashPassword(pw), role, pay, makeSuper, sections);
       return Astro.redirect('/admin/staff?done=added');
     }
-  }
-  if (fd.get('action') === 'update') {
+  } else {
     const id = Number(fd.get('id'));
-    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as U | undefined;
+    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as User | undefined;
     const active = fd.get('active') === 'on' ? 1 : 0;
-    if (!target) error = 'User not found.';
-    else if (target.role === 'admin' && target.active && (role !== 'admin' || !active) && adminCount() <= 1) error = 'Keep at least one active admin.';
-    else if (id === me.id && !active) error = 'You can’t deactivate your own account.';
+    const remove = fd.get('action') === 'delete';
+    if (!target || (target.is_super && !isSuper)) error = 'User not found.';
+    else if (id === me.id && (remove || !active)) error = 'You can’t delete or deactivate your own account.';
+    else if (target.is_super && target.active && (remove || !makeSuper || !active) && superCount() <= 1) error = 'Keep at least one active super admin.';
+    else if (remove) {
+      if (db.prepare('SELECT 1 FROM payments WHERE recorded_by = ?').get(id)) error = `${target.name} has recorded payments, so the login has to stay on file. Untick Active to shut off access.`;
+      else {
+        db.prepare('DELETE FROM users WHERE id = ?').run(id);
+        return Astro.redirect('/admin/staff?done=deleted');
+      }
+    } else if (fd.get('action') !== 'update') error = 'Nothing was changed.';
     else if (pw && pw.length < 10) error = 'Passwords need at least 10 characters.';
     else {
-      db.prepare('UPDATE users SET name = ?, role = ?, can_see_payments = ?, active = ? WHERE id = ?').run(s('name') || target.name, role, pay, active, id);
+      db.prepare('UPDATE users SET name = ?, role = ?, can_see_payments = ?, active = ?, is_super = ?, sections = ? WHERE id = ?').run(s('name') || target.name, role, pay, active, makeSuper, sections, id);
       if (pw) { db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(pw), id); db.prepare('DELETE FROM auth_sessions WHERE user_id = ? AND user_id != ?').run(id, me.id); }
       if (!active) db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(id);
       return Astro.redirect('/admin/staff?done=saved');
@@ -40,21 +54,20 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-const users = db.prepare('SELECT id, email, name, role, can_see_payments, active FROM users ORDER BY active DESC, role, name').all() as U[];
+const users = (db.prepare('SELECT id, email, name, role, can_see_payments, active, is_super, sections FROM users ORDER BY active DESC, is_super DESC, role, name').all() as User[]).filter((u) => isSuper || !u.is_super);
 const done = Astro.url.searchParams.get('done');
+const DONE: Record<string, string> = { added: 'Login created. Share the password with them privately.', saved: 'Saved.', deleted: 'Login deleted. Kids assigned to them are now unassigned.' };
 ---
-<App title="Staff logins" area="admin">
+<App title="Staff logins">
   <div class="page__head">
     <h1 class="page__title">Staff logins</h1>
-    <p class="page__lede">Staff log in from the “Staff login” link in the site footer. <strong>Staff</strong> see the class schedule, students and notes. Tick <strong>Can see payments</strong> to also show who’s paid up. <strong>Admins</strong> can see and edit everything.</p>
+    <p class="page__lede">Everyone logs in from the “Staff login” link in the site footer. <strong>Staff</strong> see the overview and class schedule, plus whatever you tick for them. <strong>Admins</strong> run the studio: families, payments, staff, classes and prices.{isSuper ? <> <strong>Super admins</strong> can also change the rest of the website.</> : ' The website developer’s super admin login isn’t listed here.'}</p>
   </div>
-  {done === 'added' && <p class="flash" role="status">Login created. Share the password with them privately.</p>}
-  {done === 'saved' && <p class="flash" role="status">Saved.</p>}
+  {done && DONE[done] && <p class="flash" role="status">{DONE[done]}</p>}
   {error && <p class="flash flash--err" role="alert">{error}</p>}
 
   {users.map((u) => (
     <form method="post" class="panel stack">
-      <input type="hidden" name="action" value="update" />
       <input type="hidden" name="id" value={u.id} />
       <div class="row">
         <strong>{u.name}</strong><span class="muted small">{u.email}</span>
@@ -64,13 +77,20 @@ const done = Astro.url.searchParams.get('done');
       <div class="grid3">
         <div class="f"><label for={`u${u.id}-n`}>Name</label><input id={`u${u.id}-n`} name="name" value={u.name} /></div>
         <div class="f"><label for={`u${u.id}-r`}>Access</label>
-          <select id={`u${u.id}-r`} name="role"><option value="staff" selected={u.role === 'staff'}>Staff</option><option value="admin" selected={u.role === 'admin'}>Admin</option></select></div>
+          <select id={`u${u.id}-r`} name="level">{LEVELS.map(([v, l]) => <option value={v} selected={v === levelOf(u)}>{l}</option>)}</select></div>
         <div class="f"><label for={`u${u.id}-p`}>New password <span class="muted">(leave blank to keep)</span></label><input id={`u${u.id}-p`} name="password" type="password" autocomplete="new-password" minlength="10" /></div>
       </div>
+      <fieldset class="f grants">
+        <legend class="f__label">Can also open and edit</legend>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="can_see_payments" checked={u.can_see_payments === 1} /> Payments</label>
+          {AREAS.map(([k, l]) => <label class="check"><input type="checkbox" name="sections" value={k} checked={u.sections.split(',').includes(k)} /> {l}</label>)}
+        </div>
+      </fieldset>
       <div class="row">
-        <label class="check"><input type="checkbox" name="can_see_payments" checked={u.role === 'admin' || u.can_see_payments === 1} disabled={u.role === 'admin'} /> Can see payments</label>
-        <label class="check"><input type="checkbox" name="active" checked={u.active === 1} /> Active</label>
-        <button class="btn btn--sm" type="submit" style="margin-left: auto">Save</button>
+        <label class="check" style="margin-right: auto"><input type="checkbox" name="active" checked={u.active === 1} /> Active</label>
+        <button class="btn btn--sm" type="submit" name="action" value="update">Save</button>
+        {u.id !== me.id && <button class="btn btn--danger btn--sm" type="submit" name="action" value="delete" formnovalidate data-confirm={`Delete ${u.name}'s login? This can't be undone.`}>Delete</button>}
       </div>
     </form>
   ))}
@@ -81,12 +101,20 @@ const done = Astro.url.searchParams.get('done');
     <div class="grid2">
       <div class="f"><label for="a-n">Name</label><input id="a-n" name="name" required autocomplete="off" /></div>
       <div class="f"><label for="a-e">Email</label><input id="a-e" name="email" type="email" required autocomplete="off" /></div>
-      <div class="f"><label for="a-r">Access</label><select id="a-r" name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select></div>
+      <div class="f"><label for="a-r">Access</label><select id="a-r" name="level">{LEVELS.map(([v, l]) => <option value={v}>{l}</option>)}</select></div>
       <div class="f"><label for="a-p">Password</label><input id="a-p" name="password" type="password" required minlength="10" autocomplete="new-password" aria-describedby="a-p-h" /><p class="f__hint" id="a-p-h">At least 10 characters.</p></div>
     </div>
-    <div class="row">
-      <label class="check"><input type="checkbox" name="can_see_payments" /> Can see payments</label>
-      <button class="btn btn--primary" type="submit" style="margin-left: auto">Create login</button>
-    </div>
+    <fieldset class="f grants">
+      <legend class="f__label">Can also open and edit</legend>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="can_see_payments" /> Payments</label>
+        {AREAS.map(([k, l]) => <label class="check"><input type="checkbox" name="sections" value={k} /> {l}</label>)}
+      </div>
+    </fieldset>
+    <div><button class="btn btn--primary" type="submit">Create login</button></div>
   </form>
+  <script>
+    document.querySelectorAll<HTMLButtonElement>('[data-confirm]').forEach((b) =>
+      b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm!)) e.preventDefault(); }));
+  </script>
 </App>

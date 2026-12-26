@@ -13,6 +13,7 @@ const days = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
   day: d, label: DAY_NAMES[d],
   sessions: c.schedule.sessions.filter((s) => s.day === d && programById[s.program]).sort((a, b) => a.start.localeCompare(b.start)),
 }));
+const { credit, creditName, creditUrl } = c.footer;
 const year = studioNow().date.slice(0, 4);
 const town = c.studio.town;
 
@@ -343,8 +344,8 @@ const arrow = '<svg class="link-tube__icon" viewBox="0 0 24 24" width="18" heigh
     </div>
     <div class="foot__base">
       <p>{fill(c.footer.copyright, { year })}</p>
-      <p>{c.footer.credit}</p>
       <a class="foot__staff" href="/login">{c.footer.staffLogin}</a>
+      <p class="foot__credit">{creditUrl && creditName && credit.includes(creditName) ? <>{credit.slice(0, credit.indexOf(creditName))}<a href={creditUrl} target="_blank" rel="noopener">{creditName}</a>{credit.slice(credit.indexOf(creditName) + creditName.length)}</> : credit}</p>
     </div>
   </footer>
 

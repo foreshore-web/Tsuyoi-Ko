@@ -1,13 +1,16 @@
 ---
 import App from '../../layouts/App.astro';
 import { db } from '../../lib/db';
+import { canOpen } from '../../lib/access';
+
+const user = Astro.locals.user!;
 
 const rows = db.prepare('SELECT * FROM email_log ORDER BY id DESC LIMIT 200').all() as { id: number; family_id: number | null; to_addr: string; subject: string; body: string; status: string; created_at: string }[];
 ---
-<App title="Email log" area="admin">
+<App title="Email log">
   <div class="page__head">
     <h1 class="page__title">Email log</h1>
-    <p class="page__lede">Every confirmation email the site would send. Sending is switched off for this demo, so each one is kept here instead. Edit the wording in <a href="/admin/content/email">Confirmation email</a>.</p>
+    <p class="page__lede">Every confirmation email the site would send. Sending is switched off for this demo, so each one is kept here instead.{canOpen(user, 'email') && <> Edit the wording in <a href="/admin/content/email">Confirmation email</a>.</>}</p>
   </div>
   {rows.length === 0 ? <p class="panel muted">No emails yet. One is logged each time a parent books a trial.</p> : (
     <div class="stack">
@@ -17,7 +20,7 @@ const rows = db.prepare('SELECT * FROM email_log ORDER BY id DESC LIMIT 200').al
             <strong>{r.subject}</strong>
             <span class="muted small">to {r.to_addr} · {r.created_at.replace('T', ' ').slice(0, 16)} UTC</span>
             <span class="chip chip--plain">{r.status === 'logged' ? 'Logged, not sent' : r.status}</span>
-            {r.family_id && <a class="small" href={`/admin/families/${r.family_id}`}>Family</a>}
+            {r.family_id && canOpen(user, 'families') && <a class="small" href={`/admin/families/${r.family_id}`}>Family</a>}
           </summary>
           <div class="preview-mail" style="margin-top: var(--s3)">{r.body}</div>
         </details>

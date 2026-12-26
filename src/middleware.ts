@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { ensureSeeded } from './lib/seed';
 import { currentUser } from './lib/auth';
+import { canOpen } from './lib/access';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   await ensureSeeded();
@@ -8,11 +9,14 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   ctx.locals.user = user;
   const p = ctx.url.pathname;
 
-  if (p.startsWith('/admin')) {
+  // The matched route, not the raw URL, so odd URL spellings can't dodge the check.
+  const route = ctx.routePattern;
+  if (route.startsWith('/admin')) {
     if (!user) return ctx.redirect(`/login?next=${encodeURIComponent(p)}`);
-    if (user.role !== 'admin') return new Response('Admins only.', { status: 403 });
+    const area = ctx.params.section ?? route.split('/')[2];
+    if (area && !canOpen(user, area)) return new Response('Your login can’t open this page. Ask the studio admin for access.', { status: 403 });
   }
-  if (p.startsWith('/schedule') && !user) return ctx.redirect(`/login?next=${encodeURIComponent(p)}`);
+  if (route.startsWith('/schedule') && !user) return ctx.redirect(`/login?next=${encodeURIComponent(p)}`);
 
   const res = await next();
   if (p.startsWith('/admin') || p.startsWith('/schedule') || p.startsWith('/login')) {

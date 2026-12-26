@@ -1,0 +1,18 @@
+---
+import EdNode, { type EdCtx } from './EdNode.astro';
+import { itemTitle } from '../lib/format';
+
+interface Props { k: string; path: string; value: unknown; proto: unknown; ctx: EdCtx; depth: number; open?: boolean }
+const { k, path, value, proto, ctx, depth, open = false } = Astro.props;
+const leaf = typeof proto !== 'object' || proto === null;
+const Tag = leaf ? 'div' : 'details';
+---
+<Tag class:list={['ed-item', { 'ed-item--str': leaf }]} data-item role={leaf ? 'listitem' : undefined} open={!leaf && open ? true : undefined}>
+  {!leaf && <summary class="ed-sum"><span data-title>{itemTitle(value, (id) => ctx.programs.find((p) => p.id === id)?.name)}</span></summary>}
+  <EdNode k={leaf ? `${k}Item` : k} path={path} value={value} proto={proto} ctx={ctx} item depth={depth + 1} />
+  <div class="ed-item__bar">
+    <button type="button" class="icon-btn" data-move="-1" aria-label="Move up"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+    <button type="button" class="icon-btn" data-move="1" aria-label="Move down"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+    <button type="button" class="icon-btn" data-remove aria-label="Remove"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+  </div>
+</Tag>

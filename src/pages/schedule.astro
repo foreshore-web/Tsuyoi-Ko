@@ -7,6 +7,11 @@ import { roster, studioNow, addDays, weekdayOf, fmtDate, fmtTime, toMin, payStat
 const user = Astro.locals.user!;
 const showPay = canSeePayments(user);
 const now = studioNow();
+// Staff start on the kids assigned to them; anyone can switch to all kids.
+const view = Astro.url.searchParams.get('kids') ?? (user.role === 'staff' ? 'mine' : 'all');
+const mine = view === 'mine';
+const url = (d: string, kids = view) => `/schedule?date=${d}&kids=${kids === 'mine' ? 'mine' : 'all'}`;
+const shown = (rows: RosterRow[]) => (mine ? rows.filter((r) => r.coach_id === user.id) : rows);
 const qd = Astro.url.searchParams.get('date') ?? '';
 const date = /^\d{4}-\d{2}-\d{2}$/.test(qd) && !Number.isNaN(Date.parse(qd)) ? qd : now.date;
 
@@ -14,7 +19,7 @@ let flash = '';
 if (Astro.request.method === 'POST') {
   const fd = await Astro.request.formData();
   const action = String(fd.get('action'));
-  const back = (msg: string, anchor = '') => Astro.redirect(`/schedule?date=${date}&done=${msg}${anchor ? `#${anchor}` : ''}`);
+  const back = (msg: string, anchor = '') => Astro.redirect(`${url(date)}&done=${msg}${anchor ? `#${anchor}` : ''}`);
   if (action === 'note') {
     const sid = Number(fd.get('student_id'));
     db.prepare('UPDATE students SET notes = ? WHERE id = ?').run(String(fd.get('notes') ?? '').slice(0, 2000), sid);
@@ -41,24 +46,25 @@ const sessionsOn = (d: string) => c.schedule.sessions.filter((s) => s.day === we
 const monday = addDays(date, -((weekdayOf(date) + 6) % 7));
 const week = Array.from({ length: 7 }, (_, i) => {
   const d = addDays(monday, i);
-  const n = sessionsOn(d).reduce((sum, s) => sum + roster(s.id, d).length, 0);
+  const n = sessionsOn(d).reduce((sum, s) => sum + shown(roster(s.id, d)).length, 0);
   return { d, n, dow: fmtDate(d, { weekday: 'short' }), day: Number(d.slice(8)) };
 });
 
 const classes = sessionsOn(date).map((s) => {
-  const rows = roster(s.id, date);
+  const everyone = roster(s.id, date);
+  const rows = shown(everyone);
   const live = date === now.date && toMin(s.start) <= now.minutes && now.minutes < toMin(s.end);
-  return { s, p: programs[s.program], rows, trials: rows.filter((r) => r.kind === 'trial').length, live };
+  return { s, p: programs[s.program], rows, others: everyone.length - rows.length, trials: rows.filter((r) => r.kind === 'trial').length, live };
 });
 
 const payCache = new Map<number, ReturnType<typeof payStatus>>();
 const pay = (fid: number) => { if (!payCache.has(fid)) payCache.set(fid, payStatus(fid, c)); return payCache.get(fid)!; };
-const siblings = (r: RosterRow) => (db.prepare('SELECT first_name, age, program_id FROM students WHERE family_id = ? AND id != ?').all(r.family_id, r.student_id) as { first_name: string; age: number; program_id: string }[]);
+const siblings = (r: RosterRow) => (db.prepare('SELECT first_name, age, program_id FROM students WHERE family_id = ? AND id != ? AND archived = 0').all(r.family_id, r.student_id) as { first_name: string; age: number; program_id: string }[]);
 const tel = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
 const isToday = date === now.date;
 const total = classes.reduce((n, k) => n + k.rows.length, 0);
 ---
-<App title="Class schedule" area="schedule">
+<App title="Class schedule">
   <div class="page__head">
     <h1 class="page__title">Classes</h1>
     <p class="page__lede">Who’s coming, by class. Tap a student for parent contact, notes{showPay ? ' and payment status' : ''}.</p>
@@ -68,12 +74,17 @@ const total = classes.reduce((n, k) => n + k.rows.length, 0);
   {done === 'pay' && <p class="flash" role="status">Payment recorded.</p>}
   {flash && <p class="flash flash--err" role="alert">{flash}</p>}
 
+  <nav class="row" aria-label="Which kids" style="margin-bottom: var(--s3)">
+    {[['mine', 'My kids'], ['all', 'All kids']].map(([k, l]) => <a class:list={['btn btn--sm', { 'btn--primary': mine === (k === 'mine') }]} href={url(date, k)} aria-current={mine === (k === 'mine') ? 'page' : undefined}>{l}</a>)}
+  </nav>
+
   <nav class="dnav" aria-label="Choose a day">
     <p class="dnav__date">{fmtDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}{isToday && <span class="muted"> · today</span>}</p>
-    <a class="btn btn--sm" href={`/schedule?date=${addDays(date, -7)}`} aria-label="Previous week">← Week</a>
-    {!isToday && <a class="btn btn--sm" href="/schedule">Today</a>}
-    <a class="btn btn--sm" href={`/schedule?date=${addDays(date, 7)}`} aria-label="Next week">Week →</a>
+    <a class="btn btn--sm" href={url(addDays(date, -7))} aria-label="Previous week">← Week</a>
+    {!isToday && <a class="btn btn--sm" href={url(now.date)}>Today</a>}
+    <a class="btn btn--sm" href={url(addDays(date, 7))} aria-label="Next week">Week →</a>
     <form method="get">
+      <input type="hidden" name="kids" value={mine ? 'mine' : 'all'} />
       <label class="sr-only" for="pick">Go to date</label>
       <input id="pick" type="date" name="date" value={date} />
       <button class="btn btn--sm" type="submit">Go</button>
@@ -83,7 +94,7 @@ const total = classes.reduce((n, k) => n + k.rows.length, 0);
   <ul class="days" aria-label="This week">
     {week.map((w) => (
       <li>
-        <a href={`/schedule?date=${w.d}`} aria-current={w.d === date ? 'date' : undefined} class:list={{ days__today: w.d === now.date }}
+        <a href={url(w.d)} aria-current={w.d === date ? 'date' : undefined} class:list={{ days__today: w.d === now.date }}
            aria-label={`${fmtDate(w.d)}: ${w.n} ${w.n === 1 ? 'student' : 'students'}`}>
           <span class="days__dow">{w.dow}</span>
           <span class="days__d">{w.day}</span>
@@ -94,10 +105,10 @@ const total = classes.reduce((n, k) => n + k.rows.length, 0);
   </ul>
 
   {classes.length === 0 ? (
-    <div class="panel"><p><strong>No classes this day.</strong></p><p class="muted">Pick another day above, or change the timetable in Admin → Weekly schedule.</p></div>
+    <div class="panel"><p><strong>No classes this day.</strong></p><p class="muted">Pick another day above.</p></div>
   ) : (
     <>
-      <p class="muted small" style="margin-bottom: var(--s2)">{classes.length} {classes.length === 1 ? 'class' : 'classes'} · {total} {total === 1 ? 'student' : 'students'} expected</p>
+      <p class="muted small" style="margin-bottom: var(--s2)">{classes.length} {classes.length === 1 ? 'class' : 'classes'} · {total} {mine ? (total === 1 ? 'kid of yours' : 'kids of yours') : total === 1 ? 'student' : 'students'} expected</p>
       {classes.map((k) => (
         <section class:list={['cls', { 'is-now': k.live }]} aria-labelledby={`c-${k.s.id}`} id={`c-${k.s.id}`}>
           <div class="cls__head">
@@ -110,7 +121,7 @@ const total = classes.reduce((n, k) => n + k.rows.length, 0);
               {k.live && <span class="chip chip--overdue">On now</span>}
             </p>
           </div>
-          {k.rows.length === 0 ? <p class="cls__empty">Nobody booked yet.</p> : (
+          {k.rows.length === 0 ? !k.others && <p class="cls__empty">Nobody booked yet.</p> : (
             <div>
               {k.rows.map((r) => {
                 const ps = showPay ? pay(r.family_id) : null;
@@ -135,6 +146,7 @@ const total = classes.reduce((n, k) => n + k.rows.length, 0);
                           <dt>Parent</dt><dd>{r.parent_name}</dd>
                           {r.phone && <><dt>Phone</dt><dd><a href={tel(r.phone)}>{r.phone}</a></dd></>}
                           <dt>Email</dt><dd><a href={`mailto:${r.email}`}>{r.email}</a></dd>
+                          <dt>Coach</dt><dd>{r.coach ?? 'Not assigned'}</dd>
                           <dt>Status</dt><dd>{r.kind === 'trial' ? 'Free trial, this class' : r.status === 'active' ? 'Enrolled' : r.status}</dd>
                           {sib.length > 0 && <><dt>Siblings</dt><dd>{sib.map((x) => `${x.first_name} (${x.age}, ${programs[x.program_id]?.name ?? x.program_id})`).join(', ')}</dd></>}
                         </dl>
@@ -180,6 +192,7 @@ const total = classes.reduce((n, k) => n + k.rows.length, 0);
               })}
             </div>
           )}
+          {k.others > 0 && <p class="cls__empty">{k.others} {k.rows.length ? 'more ' : ''}in this class {k.others === 1 ? 'isn’t' : 'aren’t'} assigned to you. <a href={`${url(date, 'all')}#c-${k.s.id}`}>Show all kids</a></p>}
         </section>
       ))}
     </>

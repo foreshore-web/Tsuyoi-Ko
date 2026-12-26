@@ -2,32 +2,38 @@
 import App from '../../layouts/App.astro';
 import { db, getContent } from '../../lib/db';
 import { SECTIONS } from '../../lib/admin';
+import { canOpen } from '../../lib/access';
+import { canSeePayments } from '../../lib/auth';
 import { studioNow, payStatus, PAY_LABEL, fmtDate, fmtTime } from '../../lib/studio';
 
+const user = Astro.locals.user!;
+const showPay = canSeePayments(user);
+const families = canOpen(user, 'families');
+const cards = SECTIONS.filter((s) => canOpen(user, s.key));
 const c = getContent();
 const now = studioNow();
-const fams = db.prepare('SELECT id, parent_name FROM families').all() as { id: number; parent_name: string }[];
+const fams = db.prepare('SELECT id, parent_name FROM families WHERE archived = 0').all() as { id: number; parent_name: string }[];
 const statuses = fams.map((f) => ({ ...f, ...payStatus(f.id, c) }));
 const owing = statuses.filter((s) => s.state === 'overdue' || s.state === 'due');
-const students = (db.prepare("SELECT COUNT(*) n FROM students WHERE status = 'active'").get() as { n: number }).n;
+const students = (db.prepare("SELECT COUNT(*) n FROM students s JOIN families f ON f.id = s.family_id WHERE s.status = 'active' AND s.archived = 0 AND f.archived = 0").get() as { n: number }).n;
 const upcoming = db.prepare(`SELECT t.date, t.session_id, s.first_name, s.age, s.program_id, f.parent_name, f.id family_id
   FROM trials t JOIN students s ON s.id = t.student_id JOIN families f ON f.id = s.family_id
-  WHERE t.date >= ? ORDER BY t.date, t.session_id LIMIT 12`).all(now.date) as { date: string; session_id: string; first_name: string; age: number; program_id: string; parent_name: string; family_id: number }[];
+  WHERE t.date >= ? AND s.archived = 0 AND f.archived = 0 ORDER BY t.date, t.session_id LIMIT 12`).all(now.date) as { date: string; session_id: string; first_name: string; age: number; program_id: string; parent_name: string; family_id: number }[];
 const sessions = Object.fromEntries(c.schedule.sessions.map((s) => [s.id, s]));
 const programs = Object.fromEntries(c.programs.items.map((p) => [p.id, p]));
 const emails = (db.prepare('SELECT COUNT(*) n FROM email_log').get() as { n: number }).n;
 ---
-<App title="Overview" area="admin">
+<App title="Overview">
   <div class="page__head">
     <h1 class="page__title">Overview</h1>
-    <p class="page__lede">Everything on the public site is edited from the Website section on the left. Changes go live when you save.</p>
+    <p class="page__lede">{cards.length ? 'Website sections you can edit are in the menu and listed below. Changes go live when you save.' : 'What’s happening at the studio.'}</p>
   </div>
 
   <div class="stats">
-    <a class="stat" href="/admin/families?filter=trial"><span class="stat__n">{upcoming.length}</span><span class="stat__l">Upcoming trials</span></a>
-    <a class="stat" href="/admin/families"><span class="stat__n">{students}</span><span class="stat__l">Enrolled students</span></a>
-    <a class="stat" href="/admin/families?filter=owing"><span class="stat__n">{owing.length}</span><span class="stat__l">Families owing this month</span></a>
-    <a class="stat" href="/admin/emails"><span class="stat__n">{emails}</span><span class="stat__l">Emails logged</span></a>
+    <a class="stat" href={families ? '/admin/families?filter=trial' : undefined}><span class="stat__n">{upcoming.length}</span><span class="stat__l">Upcoming trials</span></a>
+    <a class="stat" href={families ? '/admin/families?filter=all' : undefined}><span class="stat__n">{students}</span><span class="stat__l">Enrolled students</span></a>
+    {showPay && <a class="stat" href={families ? '/admin/families?filter=owing' : undefined}><span class="stat__n">{owing.length}</span><span class="stat__l">Families owing this month</span></a>}
+    {canOpen(user, 'emails') && <a class="stat" href="/admin/emails"><span class="stat__n">{emails}</span><span class="stat__l">Emails logged</span></a>}
   </div>
 
   <h2 class="sec">Upcoming free trials</h2>
@@ -41,7 +47,7 @@ const emails = (db.prepare('SELECT COUNT(*) n FROM email_log').get() as { n: num
               <td data-label="Date">{fmtDate(t.date, { weekday: 'short', month: 'short', day: 'numeric' })}{sessions[t.session_id] && `, ${fmtTime(sessions[t.session_id].start)}`}</td>
               <td data-label="Kid">{t.first_name} ({t.age})</td>
               <td data-label="Class">{programs[t.program_id]?.name ?? t.program_id}</td>
-              <td data-label="Parent"><a href={`/admin/families/${t.family_id}`}>{t.parent_name}</a></td>
+              <td data-label="Parent"><a href={families ? `/admin/families/${t.family_id}` : undefined}>{t.parent_name}</a></td>
             </tr>
           ))}
         </tbody>
@@ -49,15 +55,15 @@ const emails = (db.prepare('SELECT COUNT(*) n FROM email_log').get() as { n: num
     </div>
   )}
 
-  <h2 class="sec">Families owing this month</h2>
-  {owing.length === 0 ? <p class="muted">Everyone is paid up.</p> : (
+  {showPay && <h2 class="sec">Families owing this month</h2>}
+  {showPay && (owing.length === 0 ? <p class="muted">Everyone is paid up.</p> : (
     <div class="table-wrap">
       <table class="table">
         <thead><tr><th>Family</th><th>Status</th><th class="num">Paid / due</th></tr></thead>
         <tbody>
           {owing.map((f) => (
             <tr>
-              <td><a href={`/admin/families/${f.id}`}>{f.parent_name}</a></td>
+              <td><a href={families ? `/admin/families/${f.id}` : undefined}>{f.parent_name}</a></td>
               <td><span class={`chip chip--${f.state}`}>{PAY_LABEL[f.state]}</span></td>
               <td class="num">${(f.paid / 100).toFixed(2)} / ${(f.due / 100).toFixed(2)}</td>
             </tr>
@@ -65,13 +71,13 @@ const emails = (db.prepare('SELECT COUNT(*) n FROM email_log').get() as { n: num
         </tbody>
       </table>
     </div>
-  )}
+  ))}
 
-  <h2 class="sec">Edit the website</h2>
+  {cards.length > 0 && <h2 class="sec">Edit the website</h2>}
   <ul class="grid2">
-    {SECTIONS.map((s) => (
-      <li><a class="stat" href={`/admin/content/${s.key}`}><span class="stat__l" style="color: var(--white); font-weight: 800">{s.label}</span><span class="small muted">{s.lede}</span></a></li>
+    {cards.map((s) => (
+      <li><a class="stat" href={`/admin/content/${s.key}`}><span class="stat__l" style="color: var(--text); font-weight: 800">{s.label}</span><span class="small muted">{s.lede}</span></a></li>
     ))}
-    <li><a class="stat" href="/admin/images"><span class="stat__l" style="color: var(--white); font-weight: 800">Image library</span><span class="small muted">Upload photos and see where each one is used.</span></a></li>
+    {canOpen(user, 'images') && <li><a class="stat" href="/admin/images"><span class="stat__l" style="color: var(--text); font-weight: 800">Image library</span><span class="small muted">Upload photos and see where each one is used.</span></a></li>}
   </ul>
 </App>

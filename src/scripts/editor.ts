@@ -1,3 +1,5 @@
+import { itemTitle } from '../lib/format';
+
 // Content editor: list add/remove/reorder, image previews, and JSON serialisation on save.
 const form = document.querySelector<HTMLFormElement>('[data-editor]');
 let seq = 0;
@@ -33,7 +35,7 @@ function wireItem(item: Element) {
     const next = (item.nextElementSibling ?? item.previousElementSibling) as HTMLElement | null;
     item.remove();
     dirty = true;
-    (next?.querySelector<HTMLElement>('[data-remove]') ?? list.closest('[data-node="arr"]')?.querySelector<HTMLElement>('[data-add]'))?.focus();
+    (next?.querySelector<HTMLElement>('summary, [data-remove]') ?? list.closest('[data-node="arr"]')?.querySelector<HTMLElement>('[data-add]'))?.focus();
   });
   item.querySelectorAll<HTMLButtonElement>(':scope > .ed-item__bar [data-move]').forEach((b) => b.addEventListener('click', () => {
     const dir = Number(b.dataset.move);
@@ -102,7 +104,18 @@ if (form) {
     item.querySelector<HTMLElement>('input:not([type="file"]), textarea, select')?.focus();
   });
 
-  form.addEventListener('input', () => { dirty = true; });
+  form.addEventListener('input', (e) => {
+    dirty = true;
+    // Keep the collapsed card's summary in step with its fields.
+    const card = (e.target as HTMLElement).closest('details[data-item]');
+    const node = card?.querySelector<HTMLElement>('[data-node]');
+    if (node) card!.querySelector('[data-title]')!.textContent = itemTitle(read(node), (id) =>
+      Array.from(card!.querySelectorAll<HTMLOptionElement>('select[data-key="program"] option')).find((o) => id && o.value === id)?.text);
+  });
+  // The browser can't point at an invalid field inside a closed card, so open it.
+  form.addEventListener('invalid', (e) => {
+    for (let d = (e.target as HTMLElement).closest('details'); d; d = d.parentElement!.closest('details')) d.open = true;
+  }, true);
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   form.addEventListener('submit', () => {
