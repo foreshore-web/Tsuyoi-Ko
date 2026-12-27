@@ -1,0 +1,18 @@
+[
+  {"id":"boy-closeup","width":512,"height":768,"widths":[480,512]},
+  {"id":"boy-closeup-2","width":512,"height":768,"widths":[480,512]},
+  {"id":"boy-closeup-3","width":512,"height":768,"widths":[480,512]},
+  {"id":"coach-liam-macisaac","width":1122,"height":1402,"widths":[480,960,1122]},
+  {"id":"coach-priya-raman","width":1122,"height":1402,"widths":[480,960,1122]},
+  {"id":"flying-kick","width":512,"height":768,"widths":[480,512]},
+  {"id":"girl-closeup","width":768,"height":768,"widths":[480,768]},
+  {"id":"girl-closeup-no-glove-punch","width":768,"height":768,"widths":[480,768]},
+  {"id":"girl-closeup-one-arm","width":768,"height":768,"widths":[480,768]},
+  {"id":"girl-closeup-punch-1","width":768,"height":768,"widths":[480,768]},
+  {"id":"group-kicking","width":1024,"height":1024,"widths":[480,960,1024]},
+  {"id":"group-landscape","width":768,"height":512,"widths":[480,768]},
+  {"id":"group-practice","width":768,"height":768,"widths":[480,768]},
+  {"id":"master-hana-seo","width":1122,"height":1402,"widths":[480,960,1122]},
+  {"id":"taekwondo-kids-group","width":768,"height":512,"widths":[480,768]},
+  {"id":"taekwondo-kids-group-punching","width":768,"height":512,"widths":[480,768]}
+]

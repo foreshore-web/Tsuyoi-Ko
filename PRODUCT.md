@@ -54,7 +54,7 @@ WCAG 2.2 AA. Respect reduced motion. Readable for parents on small screens outdo
 
 ## Phase 2: studio back office (supersedes "no backend")
 
-- **Stack:** Astro server output on Node (`@astrojs/node`), one SQLite file at `data/tsuyoi.db`, uploaded images resized to WebP in `data/uploads/`. Original photos in `assets/` are imported on first run.
+- **Stack:** Astro server output on Cloudflare Workers (`@astrojs/cloudflare`). The app runs inside one Durable Object whose SQLite database holds all content, records and uploaded photos. Uploads are resized to WebP with Cloudflare Images. Starting photos ship in `public/uploads/`.
 - **Public site** reads all content from the database. The trial form books one or more kids per family. Each kid becomes a student tied to one family record, so the sibling discount applies on billing.
 - **/admin** (never linked publicly): super admins edit every content section and the image library. Admins manage families and students, payments, staff logins, classes, schedule, prices, belts, coaches, the trial form and the confirmation email. Staff see the overview plus the sections an admin grants them. Emails are logged and previewed, not sent.
 - **/schedule** (any staff login, via the footer's "Staff login" link): staff start on the kids assigned to them and can switch to all kids. Shows per-class head counts by date, student and parent details, notes. Payment status is shown only to admins and staff with "Can see payments".

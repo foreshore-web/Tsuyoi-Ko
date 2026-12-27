@@ -1,7 +1,6 @@
-import sharp from 'sharp';
-import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, UPLOAD_DIR } from './db';
+import { env } from 'cloudflare:workers';
+import { db } from './db';
 
 const WIDTHS = [480, 960, 1600];
 
@@ -9,20 +8,29 @@ export function slug(name: string) {
   return name.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'image';
 }
 
-/** Resize to WebP variants and register in the images table. Returns the image id. */
-export async function ingestImage(buf: Buffer, name: string, fixedId?: string) {
-  const meta = await sharp(buf).rotate().metadata();
-  if (!meta.width || !meta.height) throw new Error('Not an image');
-  const id = fixedId ?? `${slug(name)}-${crypto.randomBytes(3).toString('hex')}`;
-  const widths = WIDTHS.filter((w) => w < meta.width!).concat(meta.width! < 1600 ? [meta.width!] : []);
-  const unique = [...new Set(widths.length ? widths : [meta.width!])].sort((a, b) => a - b);
-  for (const w of unique) {
-    await sharp(buf).rotate().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 })
-      .toFile(path.join(UPLOAD_DIR, `${id}-${w}.webp`));
+/** Resize to WebP variants, store them and register the image. Returns the image id. */
+export async function ingestImage(file: File) {
+  const resize = async (width: number) => {
+    const out = await env.IMAGES.input(file.stream()).transform({ width, fit: 'scale-down' }).output({ format: 'image/webp', quality: 78 });
+    return out.response().arrayBuffer() as Promise<ArrayBuffer>;
+  };
+  let largest: ArrayBuffer, size: { width: number; height: number };
+  try {
+    largest = await resize(WIDTHS[WIDTHS.length - 1]);
+    // Measured after resizing, so photos with a rotation flag get the right shape.
+    size = await env.IMAGES.info(new Blob([largest]).stream());
+  } catch (e) {
+    console.error(e);
+    throw new Error(`${file.name} could not be read as an image.`);
   }
-  const ratioH = Math.round((meta.height / meta.width) * unique[unique.length - 1]);
-  db.prepare('INSERT OR REPLACE INTO images (id, width, height, widths) VALUES (?, ?, ?, ?)')
-    .run(id, unique[unique.length - 1], ratioH, JSON.stringify(unique));
+  const files: [number, ArrayBuffer][] = [];
+  for (const w of WIDTHS.filter((x) => x < size.width)) files.push([w, await resize(w)]);
+  files.push([size.width, largest]);
+  const id = `${slug(file.name)}-${crypto.randomBytes(3).toString('hex')}`;
+  db.transaction(() => {
+    for (const [w, data] of files) db.prepare('INSERT INTO image_files (name, data) VALUES (?, ?)').run(`${id}-${w}.webp`, data);
+    db.prepare('INSERT INTO images (id, width, height, widths) VALUES (?, ?, ?, ?)').run(id, size.width, size.height, JSON.stringify(files.map(([w]) => w)));
+  })();
   return id;
 }
 

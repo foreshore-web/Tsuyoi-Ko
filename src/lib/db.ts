@@ -1,35 +1,54 @@
-import Database from 'better-sqlite3';
-import fs from 'node:fs';
-import path from 'node:path';
 import { defaultContent, type Content } from './defaults';
 
-export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data');
-export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+// Kept on globalThis so a dev-server reload of this file doesn't lose the open database.
+const g = globalThis as unknown as { __tkdb: DurableObjectStorage };
 
-const g = globalThis as unknown as { __tkdb?: Database.Database };
-export const db: Database.Database = g.__tkdb ?? new Database(path.join(DATA_DIR, 'tsuyoi.db'));
-g.__tkdb = db;
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+/** The Durable Object's SQLite, called the way better-sqlite3 is: synchronous, one connection. */
+export const db = {
+  prepare(sql: string) {
+    let pluck = false;
+    const rows = (args: unknown[]) => {
+      const out = g.__tkdb.sql.exec(sql, ...args).toArray();
+      return pluck ? out.map((r) => Object.values(r)[0]) : out;
+    };
+    const stmt = {
+      pluck() { pluck = true; return stmt; },
+      all: (...args: unknown[]) => rows(args) as unknown[],
+      get: (...args: unknown[]) => rows(args)[0] as unknown,
+      run(...args: unknown[]) {
+        rows(args);
+        return g.__tkdb.sql.exec('SELECT last_insert_rowid() lastInsertRowid, changes() changes').one() as { lastInsertRowid: number; changes: number };
+      },
+    };
+    return stmt;
+  },
+  exec(sql: string) { g.__tkdb.sql.exec(sql); },
+  transaction: <T>(fn: () => T) => () => g.__tkdb.transactionSync(fn),
+};
 
-db.exec(`
+export function openDatabase(storage: DurableObjectStorage) {
+  g.__tkdb = storage;
+  db.exec(`
 CREATE TABLE IF NOT EXISTS content (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, width INTEGER NOT NULL, height INTEGER NOT NULL, widths TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS image_files (name TEXT PRIMARY KEY, data BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('admin','staff')), can_see_payments INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  active INTEGER NOT NULL DEFAULT 1,
+  is_super INTEGER NOT NULL DEFAULT 0, sections TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS auth_sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS families (
   id INTEGER PRIMARY KEY, parent_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'web', demo INTEGER NOT NULL DEFAULT 0,
+  archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS students (
   id INTEGER PRIMARY KEY, family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,
   first_name TEXT NOT NULL, age INTEGER NOT NULL, program_id TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'trial' CHECK (status IN ('trial','active','inactive')),
-  belt TEXT NOT NULL DEFAULT 'White', notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  belt TEXT NOT NULL DEFAULT 'White', notes TEXT NOT NULL DEFAULT '',
+  coach_id INTEGER REFERENCES users(id) ON DELETE SET NULL, archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS enrollments (student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE, session_id TEXT NOT NULL, PRIMARY KEY (student_id, session_id));
 CREATE TABLE IF NOT EXISTS trials (
   id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -42,22 +61,7 @@ CREATE TABLE IF NOT EXISTS email_log (
   id INTEGER PRIMARY KEY, family_id INTEGER REFERENCES families(id) ON DELETE SET NULL, to_addr TEXT NOT NULL,
   subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'logged', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 `);
-
-/* ---------- Columns added after the first release ---------- */
-
-function addColumn(table: string, name: string, def: string) {
-  if ((db.pragma(`table_info(${table})`) as { name: string }[]).some((c) => c.name === name)) return false;
-  db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
-  return true;
 }
-db.transaction(() => {
-  // Every admin from before the admin / super admin split keeps full access.
-  if (addColumn('users', 'is_super', 'INTEGER NOT NULL DEFAULT 0')) db.exec("UPDATE users SET is_super = 1 WHERE role = 'admin'");
-  addColumn('users', 'sections', "TEXT NOT NULL DEFAULT ''");
-  addColumn('students', 'coach_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
-  addColumn('students', 'archived', 'INTEGER NOT NULL DEFAULT 0');
-  addColumn('families', 'archived', 'INTEGER NOT NULL DEFAULT 0');
-})();
 
 /* ---------- Content ---------- */
 

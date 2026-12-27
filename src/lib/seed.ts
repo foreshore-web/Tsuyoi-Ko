@@ -1,57 +1,38 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, DATA_DIR, UPLOAD_DIR } from './db';
-import { ingestImage, slug } from './images';
+import { env } from 'cloudflare:workers';
+import { db } from './db';
 import { hashPassword } from './auth';
 import { defaultContent } from './defaults';
+import photos from './seed-images.json';
 import { studioNow, addDays, nextOccurrence, familyFee } from './studio';
 
-const ASSET_DIR = path.resolve(process.env.ASSET_DIR ?? 'assets');
-
-/** Map of asset file names whose slug differs from the id used in content. */
-const RENAME: Record<string, string> = { 'group-landsacpe-photo': 'group-landscape' };
-
-let ready: Promise<void> | null = null;
-export function ensureSeeded() {
-  ready ??= seed();
-  return ready;
-}
-
-async function seed() {
-  // 1. Images: ingest every asset not yet registered.
-  if (fs.existsSync(ASSET_DIR)) {
-    // An image counts as present only if its files are still on disk.
-    const have = new Set((db.prepare('SELECT id, widths FROM images').all() as { id: string; widths: string }[])
-      .filter((r) => (JSON.parse(r.widths) as number[]).every((w) => fs.existsSync(path.join(UPLOAD_DIR, `${r.id}-${w}.webp`))))
-      .map((r) => r.id));
-    for (const f of fs.readdirSync(ASSET_DIR)) {
-      if (!/\.(jpe?g|png|webp)$/i.test(f)) continue;
-      const base = slug(f);
-      const id = RENAME[base] ?? base;
-      if (have.has(id)) continue;
-      await ingestImage(fs.readFileSync(path.join(ASSET_DIR, f)), f, id);
-    }
+/** Fills an empty database with the starting photos, logins and demo families. */
+export function seed() {
+  // 1. Photos. The files themselves ship in public/uploads.
+  if (!db.prepare('SELECT 1 FROM images').get()) {
+    for (const p of photos) db.prepare('INSERT INTO images (id, width, height, widths) VALUES (?, ?, ?, ?)').run(p.id, p.width, p.height, JSON.stringify(p.widths));
   }
 
   // 2. Users.
   const userCount = (db.prepare('SELECT COUNT(*) n FROM users').get() as { n: number }).n;
   if (userCount === 0) {
-    const adminEmail = (process.env.ADMIN_EMAIL ?? 'admin@tsuyoiko.example').toLowerCase();
-    const adminPw = process.env.ADMIN_PASSWORD ?? crypto.randomBytes(6).toString('base64url');
-    const staffPw = process.env.STAFF_PASSWORD ?? crypto.randomBytes(6).toString('base64url');
+    const adminEmail = 'admin@tsuyoiko.example';
+    const adminPw = env.ADMIN_PASSWORD ?? crypto.randomBytes(6).toString('base64url');
+    const staffPw = env.STAFF_PASSWORD ?? crypto.randomBytes(6).toString('base64url');
     const ins = db.prepare('INSERT INTO users (email, name, password_hash, role, can_see_payments, is_super) VALUES (?, ?, ?, ?, ?, ?)');
     ins.run(adminEmail, 'Studio Admin', hashPassword(adminPw), 'admin', 1, 1);
     ins.run('liam@tsuyoiko.example', 'Coach Liam MacIsaac', hashPassword(staffPw), 'staff', 0, 0);
     ins.run('priya@tsuyoiko.example', 'Coach Priya Raman', hashPassword(staffPw), 'staff', 1, 0);
+    // Only made-up passwords are printed. Ones you set yourself stay out of the logs.
+    const shownAdmin = env.ADMIN_PASSWORD ? '(your ADMIN_PASSWORD)' : adminPw;
+    const shownStaff = env.STAFF_PASSWORD ? '(your STAFF_PASSWORD)' : staffPw;
     const note = [
       'Tsuyoi Ko first-run logins (change these in /admin → Staff).',
-      `Super admin: ${adminEmail} / ${adminPw}`,
-      `Staff (no payment access): liam@tsuyoiko.example / ${staffPw}`,
-      `Staff (can see payments): priya@tsuyoiko.example / ${staffPw}`,
+      `Super admin: ${adminEmail} / ${shownAdmin}`,
+      `Staff (no payment access): liam@tsuyoiko.example / ${shownStaff}`,
+      `Staff (can see payments): priya@tsuyoiko.example / ${shownStaff}`,
       '',
     ].join('\n');
-    fs.writeFileSync(path.join(DATA_DIR, 'FIRST_RUN_LOGINS.txt'), note);
     console.log(`\n${note}`);
   }
 
